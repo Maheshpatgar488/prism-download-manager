@@ -87,15 +87,19 @@ jobs:
 
           npx tauri android init --ci --config src-tauri/tauri.android.conf.json
 
-          # Overlay custom Kotlin host, AndroidManifest, icons, XML resources, and ProGuard rules
+          # Overlay custom Kotlin host, AndroidManifest, debug keystore, icons, XML resources, and ProGuard rules
           rm -rf src-tauri/gen/android/app/src/main
           cp -R "$CUSTOM/android/app/src/main" src-tauri/gen/android/app/src/main
           cp "$CUSTOM/android/app/proguard-rules.pro" src-tauri/gen/android/app/proguard-rules.pro
           cp "$CUSTOM/android/app/tauri.properties" src-tauri/gen/android/app/tauri.properties
+          cp "$CUSTOM/android/app/debug.keystore" src-tauri/gen/android/app/debug.keystore
+          mkdir -p "$HOME/.android"
+          cp "$CUSTOM/android/app/debug.keystore" "$HOME/.android/debug.keystore"
 
           # Preserve Tauri CLI generated buildSrc/gradlew/tauri.*.gradle* while keeping our custom build.gradle.kts tweaks
           python3 - << 'PY'
           import pathlib
+          import re
           import textwrap
 
           root_gradle = pathlib.Path("src-tauri/gen/android/build.gradle.kts")
@@ -111,6 +115,48 @@ jobs:
 
           app_gradle = pathlib.Path("src-tauri/gen/android/app/build.gradle.kts")
           app_txt = app_gradle.read_text(encoding="utf-8")
+          app_txt = re.sub(
+              r'versionCode\s*=.*',
+              'versionCode = System.getenv("PRISM_ANDROID_VERSION_CODE")?.toIntOrNull() ?: tauriProperties.getProperty("tauri.android.versionCode", "1400").toInt()',
+              app_txt,
+              count=1,
+          )
+          app_txt = re.sub(
+              r'versionName\s*=.*',
+              'versionName = System.getenv("PRISM_ANDROID_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: tauriProperties.getProperty("tauri.android.versionName", "1.4.0")',
+              app_txt,
+              count=1,
+          )
+          assert "PRISM_ANDROID_VERSION_CODE" in app_txt, "versionCode line missing in app/build.gradle.kts"
+          assert "PRISM_ANDROID_VERSION_NAME" in app_txt, "versionName line missing in app/build.gradle.kts"
+
+          signing_block = textwrap.dedent(
+              r"""
+                  signingConfigs {
+                      getByName("debug") {
+                          val fixed = file("debug.keystore")
+                          if (fixed.exists()) {
+                              storeFile = fixed
+                              storePassword = "android"
+                              keyAlias = "androiddebugkey"
+                              keyPassword = "android"
+                          }
+                      }
+                  }
+
+              """
+          )
+          if "signingConfigs" not in app_txt:
+              assert "    buildTypes {" in app_txt, "buildTypes block missing in app/build.gradle.kts"
+              app_txt = app_txt.replace("    buildTypes {", signing_block + "    buildTypes {", 1)
+          if 'signingConfig = signingConfigs.getByName("debug")' not in app_txt:
+              assert 'getByName("debug") {' in app_txt, "debug buildType missing in app/build.gradle.kts"
+              app_txt = app_txt.replace(
+                  'getByName("debug") {',
+                  'getByName("debug") {\n            signingConfig = signingConfigs.getByName("debug")',
+                  1,
+              )
+
           rustls_block = textwrap.dedent(
               r"""
               abstract class RustlsVersion : org.gradle.api.provider.ValueSource<String, RustlsVersion.Params> {
@@ -159,6 +205,8 @@ jobs:
           export CARGO_PROFILE_DEV_DEBUG=0
           export CARGO_PROFILE_DEV_STRIP=debuginfo
           export CARGO_PROFILE_DEV_OPT_LEVEL=2
+          export PRISM_ANDROID_VERSION_CODE=$((1400 + ${GITHUB_RUN_NUMBER:-1}))
+          export PRISM_ANDROID_VERSION_NAME="1.4.0+${GITHUB_RUN_NUMBER:-1}"
           if ! npx tauri android build --apk --debug --target aarch64 --config src-tauri/tauri.android.conf.json 2>&1 | tee "$LOG_FILE"; then
             python3 - "$LOG_FILE" << 'PY'
           import pathlib, re, sys
@@ -193,6 +241,12 @@ jobs:
           PY
             exit 1
           fi
+
+          APK_PATH="$(find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' | sed -n '1p')"
+          echo "Built APK: $APK_PATH"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK_PATH"
+          BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging "$APK_PATH" || true)"
+          printf '%s\n' "$BADGING" | sed -n '1,5p'
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

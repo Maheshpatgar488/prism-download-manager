@@ -60,12 +60,27 @@ android {
         applicationId = "dev.prism.manager"
         minSdk = tauriProperties.getProperty("tauri.android.minSdkVersion", "24").toInt()
         targetSdk = 35
-        versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1400").toInt()
-        versionName = tauriProperties.getProperty("tauri.android.versionName", "1.4.0")
+        versionCode = System.getenv("PRISM_ANDROID_VERSION_CODE")?.toIntOrNull()
+            ?: tauriProperties.getProperty("tauri.android.versionCode", "1400").toInt()
+        versionName = System.getenv("PRISM_ANDROID_VERSION_NAME")?.takeIf { it.isNotBlank() }
+            ?: tauriProperties.getProperty("tauri.android.versionName", "1.4.0")
+    }
+
+    signingConfigs {
+        getByName("debug") {
+            val fixed = file("debug.keystore")
+            if (fixed.exists()) {
+                storeFile = fixed
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
     }
 
     buildTypes {
         getByName("debug") {
+            signingConfig = signingConfigs.getByName("debug")
             manifestPlaceholders["usesCleartextTraffic"] = "true"
             isDebuggable = true
             isJniDebuggable = true
