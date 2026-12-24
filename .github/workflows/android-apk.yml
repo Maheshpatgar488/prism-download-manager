@@ -159,10 +159,34 @@ jobs:
           if ! npx tauri android build --apk --debug --target aarch64 --config src-tauri/tauri.android.conf.json 2>&1 | tee "$LOG_FILE"; then
             python3 - "$LOG_FILE" << 'PY'
           import pathlib, re, sys
-          lines = pathlib.Path(sys.argv[1]).read_text(errors="replace").splitlines()
-          hits = [l.strip() for l in lines if re.search(r"error(\[E\d+\])?:|^e: |FAILURE:|Execution failed|Caused by:|panicked at", l)]
-          for msg in (hits[:8] or lines[-8:]):
-              print(f"::error::{msg[:400]}")
+
+          def esc(s: str) -> str:
+              return s.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+          lines = [l.rstrip() for l in pathlib.Path(sys.argv[1]).read_text(errors="replace").splitlines() if l.strip()]
+          # Strip ANSI escape codes
+          ansi = re.compile(r"\x1b\[[0-9;]*[mK]")
+          lines = [ansi.sub("", l) for l in lines]
+
+          hit_indices = [
+              i for i, l in enumerate(lines)
+              if re.search(r"(^|\s)(error(\[E\d+\])?:|Error |e: |FAILURE:|Execution failed|Caused by:|panicked at|fatal error:)", l, re.I)
+          ]
+          chosen = set()
+          for idx in hit_indices[:12]:
+              for j in range(max(0, idx - 1), min(len(lines), idx + 5)):
+                  chosen.add(j)
+          selected = [lines[i] for i in sorted(chosen)]
+          tail = lines[-60:]
+          chunks = [
+              ("Error context", "\n".join(selected[:45])),
+              ("Tail 1", "\n".join(tail[:20])),
+              ("Tail 2", "\n".join(tail[20:40])),
+              ("Tail 3", "\n".join(tail[40:])),
+          ]
+          for title, body in chunks:
+              if body.strip():
+                  print(f"::error title={title}::{esc(body[:3800])}")
           PY
             exit 1
           fi
