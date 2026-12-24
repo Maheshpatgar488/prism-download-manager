@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { type ReactNode, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "../design/icons";
+import { registerBackHandler } from "../lib/backStack";
 import { t } from "../lib/i18n";
 import { useIsMobileLayout } from "../lib/mobileNav";
 import { MobileBottomSheet } from "./mobile/MobileBottomSheet";
@@ -20,15 +21,22 @@ interface Props {
   className?: string;
   /** Element to focus first (defaults to the first focusable field). */
   initialFocus?: string;
+  /** Optional hook to handle back navigation internally before closing. */
+  onBack?: () => boolean;
 }
 
 /** In-window modal: glass panel over a scrim, Esc / scrim click closes, focus is contained. */
-export function Modal({ open, onClose, title, icon, width = 480, height, footer, children, variant = "dialog", className, initialFocus }: Props) {
+export function Modal({ open, onClose, title, icon, width = 480, height, footer, children, variant = "dialog", className, initialFocus, onBack }: Props) {
   const mobile = useIsMobileLayout();
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open || mobile) return;
+    const reg = registerBackHandler(() => {
+      if (onBack?.()) return true;
+      onClose();
+      return true;
+    });
     const prev = document.activeElement as HTMLElement | null;
     const timer = window.setTimeout(() => {
       const el = ref.current;
@@ -39,23 +47,25 @@ export function Modal({ open, onClose, title, icon, width = 480, height, footer,
       first?.focus();
     }, 30);
     return () => {
+      reg.unregister();
       window.clearTimeout(timer);
       prev?.focus?.();
     };
-  }, [open, mobile, initialFocus, variant]);
+  }, [open, mobile, initialFocus, variant, onBack, onClose]);
 
   if (mobile) {
     return (
       <MobileBottomSheet
         open={open}
         onClose={onClose}
+        onBack={onBack}
         title={title}
         icon={icon}
         footer={footer}
         fullHeight={variant === "sheet"}
         className={className}
       >
-        {children}
+        {variant === "sheet" ? children : <div className="m-dialog-body">{children}</div>}
       </MobileBottomSheet>
     );
   }

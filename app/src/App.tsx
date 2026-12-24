@@ -4,6 +4,7 @@ import { MenuHost } from "./components/MenuHost";
 import { ToastHost } from "./components/ToastHost";
 import { TooltipHost } from "./components/TooltipHost";
 import { setCalendar, setLanguage, t } from "./lib/i18n";
+import { installMobileBackHandler } from "./lib/mobileBack";
 import { type OpenRoutePayload, useIsMobileLayout, useMobileNav } from "./lib/mobileNav";
 import { IS_ANDROID } from "./lib/platform";
 import { applyPreviewParams } from "./lib/previewParams";
@@ -15,6 +16,8 @@ import { useApp } from "./lib/store";
 import { attempt } from "./lib/ui";
 import { stepScale } from "./lib/zoom";
 import { MainWindow } from "./views/MainWindow";
+
+installMobileBackHandler();
 
 // Secondary windows are separate webviews; each only loads its own chunk.
 const CaptureWindow = lazy(() => import("./windows/CaptureWindow"));

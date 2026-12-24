@@ -104,113 +104,120 @@ export function MobileHubView() {
   ];
 
   return (
-    <div className="m-scroll m-scroll--hub">
-      <section className="m-qcard" style={{ marginBottom: 14 }}>
-        <div className="m-qcard__top">
-          <div className="m-qcard__meta">
-            <div className="t-overline">{t("Throughput")}</div>
-            <div className="speedcard__val tnum">{totalSpeed ? formatSpeed(totalSpeed) : "0 B/s"}</div>
-          </div>
+    <>
+      <header className="m-topbar">
+        <div className="m-topbar__row" style={{ justifyContent: "space-between" }}>
+          <h2 className="m-topbar__title">{t("More")}</h2>
           <button
             type="button"
-            className="btn btn--sm"
+            className="btn"
             onClick={() => useUi.getState().openSheet({ kind: "settings" })}
           >
-            <Icon name="settings" size={15} /> {t("Settings")}
+            <Icon name="settings" size={16} /> {t("Settings")}
           </button>
         </div>
-        <SpeedChart samples={samples} height={92} labels={false} />
-      </section>
-
-      {IS_ANDROID && notifOk === false && (
-        <section className="m-banner" style={{ marginBottom: 14 }}>
-          <Icon name="bell" size={20} className="text-accent" />
-          <div className="m-banner__body">
-            <div className="m-banner__title">{t("Enable background notifications")}</div>
-            <div className="m-banner__text">{t("Allow notifications so Android keeps download progress visible and lets you pause from the shade.")}</div>
+      </header>
+      <div className="m-scroll m-scroll--hub">
+        <section className="m-qcard" style={{ marginBottom: 14 }}>
+          <div className="m-qcard__top">
+            <div className="m-qcard__meta">
+              <div className="t-overline">{t("Throughput")}</div>
+              <div className="speedcard__val tnum">{totalSpeed ? formatSpeed(totalSpeed) : "0 B/s"}</div>
+            </div>
           </div>
+          <SpeedChart samples={samples} height={92} labels={false} />
+        </section>
+
+        {IS_ANDROID && notifOk === false && (
+          <section className="m-banner" style={{ marginBottom: 14 }}>
+            <Icon name="bell" size={20} className="text-accent" />
+            <div className="m-banner__body">
+              <div className="m-banner__title">{t("Enable background notifications")}</div>
+              <div className="m-banner__text">{t("Allow notifications so Android keeps download progress visible and lets you pause from the shade.")}</div>
+            </div>
+            <button
+              type="button"
+              className="btn btn--primary"
+              onClick={async () => {
+                const granted = await attempt(api.androidRequestNotifications(), t("Could not request notifications"));
+                if (granted) {
+                  setNotifOk(true);
+                  toast(t("Notifications enabled"), { kind: "success" });
+                }
+              }}
+            >
+              {t("Allow")}
+            </button>
+          </section>
+        )}
+
+        <div className="m-section-head">
+          <h2>{t("Tools & sources")}</h2>
+        </div>
+        <div className="m-grid">
+          {toolsTiles.map((tile) => (
+            <button key={tile.title} type="button" className="m-hubtile" onClick={() => void tile.run()}>
+              <div className="m-hubtile__head">
+                <Icon name={tile.icon} size={20} className="text-accent" />
+                <Icon name="chevron-right" size={15} className="text-tertiary" />
+              </div>
+              <div className="m-hubtile__title">{tile.title}</div>
+              <div className="m-hubtile__sub">{tile.sub}</div>
+            </button>
+          ))}
+        </div>
+
+        <div className="m-section-head">
+          <h2>{t("Manage")}</h2>
+        </div>
+        <div className="m-grid">
+          {manageTiles.map((tile) => (
+            <button key={tile.title} type="button" className="m-hubtile" onClick={() => void tile.run()}>
+              <div className="m-hubtile__head">
+                <Icon name={tile.icon} size={20} className="text-secondary" />
+                {tile.badge != null ? <span className="count">{tile.badge}</span> : <Icon name="chevron-right" size={15} className="text-tertiary" />}
+              </div>
+              <div className="m-hubtile__title">{tile.title}</div>
+              <div className="m-hubtile__sub">{tile.sub}</div>
+            </button>
+          ))}
+        </div>
+
+        <div className="m-section-head">
+          <h2>Prism</h2>
+        </div>
+        <div className="card m-hublist">
           <button
             type="button"
-            className="btn btn--sm btn--primary"
-            onClick={async () => {
-              const granted = await attempt(api.androidRequestNotifications(), t("Could not request notifications"));
-              if (granted) {
-                setNotifOk(true);
-                toast(t("Notifications enabled"), { kind: "success" });
-              }
-            }}
+            className="m-action"
+            onClick={() => useUi.getState().openSheet({ kind: "settings" })}
           >
-            {t("Allow")}
+            <Icon name="settings" size={18} className="text-secondary" />
+            <span className="m-action__text">{t("Settings")}</span>
+            <Icon name="chevron-right" size={16} className="text-tertiary" />
           </button>
-        </section>
-      )}
-
-      <div className="m-section-head">
-        <h2>{t("Tools & sources")}</h2>
-      </div>
-      <div className="m-grid">
-        {toolsTiles.map((tile) => (
-          <button key={tile.title} type="button" className="m-hubtile" onClick={() => void tile.run()}>
-            <div className="m-hubtile__head">
-              <Icon name={tile.icon} size={20} className="text-accent" />
-              <Icon name="chevron-right" size={15} className="text-tertiary" />
-            </div>
-            <div className="m-hubtile__title">{tile.title}</div>
-            <div className="m-hubtile__sub">{tile.sub}</div>
+          <div className="m-actions__sep" />
+          <button
+            type="button"
+            className="m-action"
+            onClick={() => useUi.getState().openSheet({ kind: "guide" })}
+          >
+            <Icon name="info" size={18} className="text-secondary" />
+            <span className="m-action__text">{t("User guide")}</span>
+            <Icon name="chevron-right" size={16} className="text-tertiary" />
           </button>
-        ))}
-      </div>
-
-      <div className="m-section-head">
-        <h2>{t("Manage")}</h2>
-      </div>
-      <div className="m-grid">
-        {manageTiles.map((tile) => (
-          <button key={tile.title} type="button" className="m-hubtile" onClick={() => void tile.run()}>
-            <div className="m-hubtile__head">
-              <Icon name={tile.icon} size={20} className="text-secondary" />
-              {tile.badge != null ? <span className="count">{tile.badge}</span> : <Icon name="chevron-right" size={15} className="text-tertiary" />}
-            </div>
-            <div className="m-hubtile__title">{tile.title}</div>
-            <div className="m-hubtile__sub">{tile.sub}</div>
+          <div className="m-actions__sep" />
+          <button
+            type="button"
+            className="m-action"
+            onClick={() => useUi.getState().openSheet({ kind: "whatsnew" })}
+          >
+            <Icon name="star" size={18} className="text-secondary" />
+            <span className="m-action__text">{t("What's new")}</span>
+            <Icon name="chevron-right" size={16} className="text-tertiary" />
           </button>
-        ))}
+        </div>
       </div>
-
-      <div className="m-section-head">
-        <h2>Prism</h2>
-      </div>
-      <div className="card">
-        <button
-          type="button"
-          className="m-action"
-          onClick={() => useUi.getState().openSheet({ kind: "settings" })}
-        >
-          <Icon name="settings" size={18} className="text-secondary" />
-          <span className="m-action__text">{t("Settings")}</span>
-          <Icon name="chevron-right" size={16} className="text-tertiary" />
-        </button>
-        <div className="m-actions__sep" />
-        <button
-          type="button"
-          className="m-action"
-          onClick={() => useUi.getState().openSheet({ kind: "guide" })}
-        >
-          <Icon name="info" size={18} className="text-secondary" />
-          <span className="m-action__text">{t("User guide")}</span>
-          <Icon name="chevron-right" size={16} className="text-tertiary" />
-        </button>
-        <div className="m-actions__sep" />
-        <button
-          type="button"
-          className="m-action"
-          onClick={() => useUi.getState().openSheet({ kind: "whatsnew" })}
-        >
-          <Icon name="star" size={18} className="text-secondary" />
-          <span className="m-action__text">{t("What's new")}</span>
-          <Icon name="chevron-right" size={16} className="text-tertiary" />
-        </button>
-      </div>
-    </div>
+    </>
   );
 }

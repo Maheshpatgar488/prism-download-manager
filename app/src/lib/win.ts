@@ -2,6 +2,7 @@
 
 import { api, inTauri } from "./api";
 import { demoHost } from "./demoHost";
+import { exitToolsTab } from "./mobileBack";
 import { useMobileNav } from "./mobileNav";
 import { IS_ANDROID, isMobileViewport } from "./platform";
 
@@ -22,11 +23,22 @@ export const win = {
   },
   /** Closes this window for good (dialogs are destroyed, not kept hidden); the main window
    * goes through the normal close request (to the tray, if enabled). On single-WebView mobile
-   * it pops the top route sheet instead. */
+   * it pops the top route sheet or returns from embedded tool views instead. */
   close: async () => {
-    if (useMobileNav.getState().stack.length > 0 && (IS_ANDROID || isMobileViewport())) {
-      useMobileNav.getState().popRoute();
-      return;
+    if (IS_ANDROID || isMobileViewport()) {
+      const nav = useMobileNav.getState();
+      if (nav.stack.length > 0) {
+        nav.popRoute();
+        return;
+      }
+      if (nav.tab === "tools") {
+        exitToolsTab();
+        return;
+      }
+      if (nav.tab !== "downloads") {
+        nav.setTab("downloads");
+        return;
+      }
     }
     demoHost()?.close(window);
     const w = await current();

@@ -876,9 +876,20 @@ function CustomAccent({
         setOpen(false);
       }
     };
+    let cancelled = false;
+    let unreg: (() => void) | undefined;
+    void import("../../lib/backStack").then(({ registerBackHandler }) => {
+      if (cancelled) return;
+      unreg = registerBackHandler(() => {
+        setOpen(false);
+        return true;
+      }).unregister;
+    });
     document.addEventListener("pointerdown", away, true);
     document.addEventListener("keydown", esc, true);
     return () => {
+      cancelled = true;
+      unreg?.();
       document.removeEventListener("pointerdown", away, true);
       document.removeEventListener("keydown", esc, true);
     };

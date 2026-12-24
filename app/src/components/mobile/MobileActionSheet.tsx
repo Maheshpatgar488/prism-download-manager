@@ -34,6 +34,13 @@ export function MobileActionSheet({
     <MobileBottomSheet
       open={open}
       onClose={onClose}
+      onBack={() => {
+        if (crumbs.length > 0) {
+          setCrumbs((prev) => prev.slice(0, -1));
+          return true;
+        }
+        return false;
+      }}
       title={currentTitle}
       icon={
         crumbs.length > 0 ? (

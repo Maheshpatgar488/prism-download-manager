@@ -1,12 +1,15 @@
 import { AnimatePresence, motion, type PanInfo, useDragControls } from "motion/react";
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "../../design/icons";
+import { registerBackHandler } from "../../lib/backStack";
 import { t } from "../../lib/i18n";
 
 export interface MobileBottomSheetProps {
   open: boolean;
   onClose: () => void;
+  /** Optional hook to consume back navigation internally (e.g. stepping up a submenu) before closing. */
+  onBack?: () => boolean;
   title?: ReactNode;
   subtitle?: ReactNode;
   icon?: ReactNode;
@@ -20,6 +23,7 @@ export interface MobileBottomSheetProps {
 export function MobileBottomSheet({
   open,
   onClose,
+  onBack,
   title,
   subtitle,
   icon,
@@ -30,18 +34,32 @@ export function MobileBottomSheet({
   children,
 }: MobileBottomSheetProps) {
   const dragControls = useDragControls();
+  const onBackRef = useRef(onBack);
+  const onCloseRef = useRef(onClose);
+  onBackRef.current = onBack;
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!open) return;
+    const handleBack = () => {
+      if (onBackRef.current?.()) return true;
+      onCloseRef.current();
+      return true;
+    };
+    const reg = registerBackHandler(handleBack);
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && reg.isTop()) {
         e.stopPropagation();
-        onClose();
+        e.preventDefault();
+        handleBack();
       }
     };
     window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [open, onClose]);
+    return () => {
+      reg.unregister();
+      window.removeEventListener("keydown", onKey, true);
+    };
+  }, [open]);
 
   const onDragEnd = (_: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
     if (info.offset.y > 110 || info.velocity.y > 550) onClose();

@@ -92,6 +92,8 @@ interface UiState extends Persisted {
   sheet: Sheet | null;
   dialog: Dialog | null;
   menu: (MenuState & { id: number }) | null;
+  mobileSearchOpen: boolean;
+  setMobileSearchOpen: (open: boolean) => void;
   toasts: Toast[];
   searchFocus: number;
   dragOver: boolean;
@@ -120,6 +122,8 @@ export const useUi = create<UiState>((set, get) => ({
   sheet: null,
   dialog: null,
   menu: null,
+  mobileSearchOpen: false,
+  setMobileSearchOpen: (mobileSearchOpen) => set({ mobileSearchOpen }),
   toasts: [],
   searchFocus: 0,
   dragOver: false,

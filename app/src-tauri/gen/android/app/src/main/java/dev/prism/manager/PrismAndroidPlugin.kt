@@ -111,8 +111,54 @@ class PrismAndroidPlugin(private val activity: Activity) : Plugin(activity) {
         @Volatile
         private var pendingIntent: PendingIntentData? = null
 
+        @Volatile
+        private var activeWebView: WebView? = null
+
+        @Volatile
+        private var lastBackPressMs: Long = 0L
+
         @JvmStatic
         external fun nativeOnIntent()
+
+        fun attachWebView(webView: WebView) {
+            activeWebView = webView
+        }
+
+        fun handleBackPress(activity: Activity) {
+            val webView = activeWebView
+            if (webView == null) {
+                handleRootBack(activity)
+                return
+            }
+            webView.post {
+                webView.evaluateJavascript(
+                    "(function(){try{return window.__prismAndroidBack?window.__prismAndroidBack():'exit';}catch(e){return 'exit';}})()",
+                ) { raw ->
+                    val handled = raw == "\"handled\"" || raw == "true"
+                    if (handled) return@evaluateJavascript
+                    if (webView.canGoBack()) {
+                        webView.goBack()
+                    } else {
+                        handleRootBack(activity)
+                    }
+                }
+            }
+        }
+
+        private fun handleRootBack(activity: Activity) {
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (now - lastBackPressMs <= 2000L) {
+                lastBackPressMs = 0L
+                activity.moveTaskToBack(true)
+            } else {
+                lastBackPressMs = now
+                android.widget.Toast.makeText(
+                    activity,
+                    "Press back again to exit",
+                    android.widget.Toast.LENGTH_SHORT,
+                ).show()
+            }
+        }
 
         fun notifyIntentChanged() {
             try {
@@ -305,6 +351,7 @@ class PrismAndroidPlugin(private val activity: Activity) : Plugin(activity) {
 
     override fun load(webView: WebView) {
         hostWebView = webView
+        attachWebView(webView)
         webView.settings.apply {
             domStorageEnabled = true
             useWideViewPort = true

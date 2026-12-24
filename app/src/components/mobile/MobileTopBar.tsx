@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef } from "react";
 import { LogoMark } from "../LogoMark";
 import { openMenuAt } from "../MenuHost";
 import { Icon } from "../../design/icons";
@@ -28,7 +28,8 @@ export function MobileTopBar() {
   const limiter = useApp((s) => s.settings?.downloads.speedLimiterEnabled ?? false);
   const limit = useApp((s) => s.settings?.downloads.speedLimit ?? 0);
 
-  const [searchOpen, setSearchOpen] = useState(() => !!search);
+  const searchOpen = useUi((s) => s.mobileSearchOpen);
+  const setSearchOpen = useUi((s) => s.setMobileSearchOpen);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   const totalSpeed = Object.values(progress).reduce((sum, p) => sum + (p.speed || 0), 0);

@@ -24,7 +24,21 @@ export function Onboarding() {
   const lastIndex = steps.length - 1;
   const finish = () => void patchSettings({ onboardingDone: true });
   return (
-    <Modal open={!done} onClose={finish} width={720} height={660} variant="sheet" className="onboard">
+    <Modal
+      open={!done}
+      onClose={finish}
+      onBack={() => {
+        if (step > 0) {
+          setStep((s) => Math.max(0, s - 1));
+          return true;
+        }
+        return false;
+      }}
+      width={720}
+      height={660}
+      variant="sheet"
+      className="onboard"
+    >
       <div className="onboard__steps" aria-hidden="true">
         {steps.map((s, i) => (
           <span key={s} className={i <= step ? "on" : undefined} />

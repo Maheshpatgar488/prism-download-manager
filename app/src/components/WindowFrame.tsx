@@ -78,6 +78,16 @@ export function WindowFrame({ kind, title, icon, actions, onClose, minimizable, 
       <div className={`wframe wframe--embedded ${className ?? ""}`}>
         {!bare && (
           <header className="m-sheet__head">
+            {kind === "tools" && (
+              <button
+                type="button"
+                className="m-iconbtn"
+                aria-label={t("Back")}
+                onClick={() => void win.close()}
+              >
+                <Icon name="chevron-left" size={18} />
+              </button>
+            )}
             {icon}
             <div className="m-sheet__titles">
               <h2 className="m-sheet__title">{title}</h2>
