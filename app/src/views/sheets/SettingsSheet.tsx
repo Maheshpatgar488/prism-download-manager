@@ -825,7 +825,7 @@ function SecondaryDownloadSetting({ preference }: { preference?: Settings["downl
 // ---- sections with more logic -------------------------------------------------------
 
 export const ACCENTS = [
-  ["prism", "Prism", "#6461f2", "#5653ea"],
+  ["prism", "Cobalt", "#0a74e6", "#0066cc"],
   ["cyan", tk("Cyan"), "#36c5e6", "#0b7fa0"],
   ["emerald", tk("Emerald"), "#2fc489", "#087f53"],
   ["amber", tk("Amber"), "#f2b54a", "#a86200"],

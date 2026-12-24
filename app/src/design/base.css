@@ -296,7 +296,7 @@ table { border-collapse: collapse; border-spacing: 0; }
 /* Shimmer: a soft highlight travelling across the *filled* part only. It is
    a child of the fill, so it inherits the fill's scaleX and never leaks
    into the empty track. transform-only animation → compositor thread. */
-.progress[data-state="active"] .progress__fill { box-shadow: 0 0 10px -1px rgb(var(--accent-rgb) / 0.6); }
+.progress[data-state="active"] .progress__fill { box-shadow: none; }
 .progress[data-state="active"] .progress__fill::after {
   content: "";
   position: absolute;

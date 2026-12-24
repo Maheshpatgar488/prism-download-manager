@@ -230,7 +230,7 @@ const MobileDownloadCard = memo(function MobileDownloadCard({
             {selected && <Icon name="check" size={14} strokeWidth={2.4} />}
           </span>
         )}
-        <FileTile item={item} size={38} thumbWidth={54} />
+        <FileTile item={item} size={40} thumbWidth={56} />
         <div className="m-card__info">
           <div className="m-card__name" title={item.fileName}>
             {item.fileName}
@@ -242,7 +242,7 @@ const MobileDownloadCard = memo(function MobileDownloadCard({
         <div className="m-card__actions" onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
           <button
             type="button"
-            className={`m-card__btn${!done && (canPause(status) || canResume(status)) ? " m-card__btn--accent" : ""}`}
+            className={`m-card__btn m-card__btn--primary${!done && (canPause(status) || canResume(status) || status === "failed") ? " m-card__btn--accent" : ""}`}
             aria-label={primaryLabel}
             onClick={primaryAction}
           >
@@ -250,7 +250,7 @@ const MobileDownloadCard = memo(function MobileDownloadCard({
           </button>
           <button
             type="button"
-            className="m-card__btn"
+            className="m-card__btn m-card__btn--more"
             aria-label={t("More actions")}
             onClick={(e) => openCardMenu(e.currentTarget)}
           >
@@ -263,14 +263,18 @@ const MobileDownloadCard = memo(function MobileDownloadCard({
 
       <div className="m-card__foot">
         <span className="m-badge" data-tone={missing ? "warning" : view.tone}>
-          <Icon name={missing ? "warning" : view.icon} size={12} />
+          {missing || status === "failed" || status === "paused" ? (
+            <Icon name={missing ? "warning" : view.icon} size={11} />
+          ) : (
+            <span className="m-badge__dot" aria-hidden="true" />
+          )}
           {missing ? t("Missing") : view.label}
         </span>
 
-        <span className="m-card__metrics">
-          {pct != null && !done && <span>{formatPct(pct)}</span>}
+        <span className="m-card__metrics tnum">
+          {pct != null && !done && <span className="m-card__pct">{formatPct(pct)}</span>}
           {bytes && <span>{bytes}</span>}
-          {speed && <span>{speed}</span>}
+          {speed && <span className="m-card__speed">{speed}</span>}
           {eta && <span>{eta}</span>}
         </span>
       </div>

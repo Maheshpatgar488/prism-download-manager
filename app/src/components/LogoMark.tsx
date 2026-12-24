@@ -6,14 +6,14 @@ const RAYS: [string, string, string][] = [
   ["#f2c14e", "M41.6 32.6L62 25", "6 3.5 10 3.5 60"],
   ["#2ed3a9", "M42 34L62.2 34", "11 3.5 5 3.5 60"],
   ["#46a8ff", "M42.2 35.4L62 43", "7 3.5 9 3.5 60"],
-  ["#8b7bff", "M42 36.6L61 51.5", "10 3.5 7 3.5 60"],
+  ["#4da3ff", "M42 36.6L61 51.5", "10 3.5 7 3.5 60"],
 ];
 
-/** The Prism mark (assets/brand/logo-mark*.svg). `glass="white"` for dark tiles, `"indigo"` works anywhere. */
+/** The Prism mark (assets/brand/logo-mark*.svg). `glass="white"` for dark tiles, `"indigo"` uses cobalt glass for light/dark surfaces. */
 export function LogoMark({ size = 22, glass = "white" }: { size?: number; glass?: "white" | "indigo" }) {
   const id = useId().replace(/:/g, "");
   const white = glass === "white";
-  const beam = white ? "#fff" : "#8a8fa0";
+  const beam = white ? "#fff" : "#848c9e";
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" fill="none" aria-hidden="true" className="logo-mark">
       <defs>
@@ -26,9 +26,9 @@ export function LogoMark({ size = 22, glass = "white" }: { size?: number; glass?
             </>
           ) : (
             <>
-              <stop stopColor="#a9a7ff" stopOpacity=".75" />
-              <stop offset=".55" stopColor="#6461f2" stopOpacity=".35" />
-              <stop offset="1" stopColor="#4f4be0" stopOpacity=".55" />
+              <stop stopColor="#93c5fd" stopOpacity=".72" />
+              <stop offset=".55" stopColor="#0a84ff" stopOpacity=".32" />
+              <stop offset="1" stopColor="#0066cc" stopOpacity=".52" />
             </>
           )}
         </linearGradient>
@@ -41,9 +41,9 @@ export function LogoMark({ size = 22, glass = "white" }: { size?: number; glass?
             </>
           ) : (
             <>
-              <stop stopColor="#c9c8ff" />
-              <stop offset=".5" stopColor="#6461f2" />
-              <stop offset="1" stopColor="#8e8cff" />
+              <stop stopColor="#dbeafe" />
+              <stop offset=".5" stopColor="#0a84ff" />
+              <stop offset="1" stopColor="#4da3ff" />
             </>
           )}
         </linearGradient>

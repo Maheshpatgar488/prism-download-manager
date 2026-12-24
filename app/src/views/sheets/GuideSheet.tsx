@@ -443,7 +443,7 @@ function Look({ draft, set }: { draft: Draft; set: (p: Patch) => void }) {
             );
           })}
           {a.accent === "custom" && (
-            <button type="button" className="sw on" aria-pressed style={{ ["--c" as string]: a.customAccent ?? "#6461f2" }}>
+            <button type="button" className="sw on" aria-pressed style={{ ["--c" as string]: a.customAccent ?? "#0a84ff" }}>
               <b>
                 <Icon name="check" size={16} strokeWidth={2.5} />
               </b>
@@ -680,7 +680,7 @@ function describe(before: Draft, draft: Draft): Line[] {
   };
   const lang = (c: string) => (c ? (LANGUAGES.find((l) => l.code === c)?.name ?? c) : t("Same as the system"));
   const theme = (v: string) => (v === "light" ? t("Light") : v === "dark" ? t("Dark") : t("Match system"));
-  const accent = (v: string) => (v === "custom" ? t("Custom") : t(ACCENTS.find(([id]) => id === (v || "prism"))?.[1] ?? "Prism"));
+  const accent = (v: string) => (v === "custom" ? t("Custom") : t(ACCENTS.find(([id]) => id === (v || "prism"))?.[1] ?? "Cobalt"));
   const hidden = (list: string[] | undefined) => (list?.length ? t("{count} hidden", { count: list.length }) : t("All shown"));
   const percent = (n: number | undefined) => new Intl.NumberFormat(getLocale(), { style: "percent" }).format((n ?? 100) / 100);
   add("language", t("Language"), a.general.language, b.general.language, lang);

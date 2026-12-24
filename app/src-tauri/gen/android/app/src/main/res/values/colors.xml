@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#090C11</color>
-    <color name="prism_bg_dark">#090C11</color>
-    <color name="prism_accent">#0A84FF</color>
+    <color name="ic_launcher_background">#090B0E</color>
+    <color name="prism_bg_dark">#090B0E</color>
+    <color name="prism_accent">#0A74E6</color>
 </resources>

@@ -52,9 +52,9 @@
 .tcard.on .tprev { box-shadow: 0 0 0 2px var(--accent-solid), 0 0 0 5px rgb(var(--accent-rgb) / 0.2); }
 .tcard:disabled { opacity: 0.5; cursor: default; }
 /* The extension's button on a video (#215): a small player with the button at its top right. */
-.vprev { background: radial-gradient(120% 95% at 28% 18%, #3b416a, #14151f 72%); }
+.vprev { background: #141821; }
 .vprev::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 10px; height: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--accent-solid) 38%, rgb(255 255 255 / 0.22) 38%); }
-.vprev__btn { position: absolute; top: 9px; right: 9px; display: inline-flex; align-items: center; gap: 5px; color: #f3f5fb; font-size: 11px; font-weight: 600; background: linear-gradient(180deg, rgb(40 44 58 / 0.8), rgb(18 20 28 / 0.88)); border: 1px solid rgb(255 255 255 / 0.16); box-shadow: 0 6px 16px rgb(0 0 0 / 0.35), 0 1px 0 rgb(255 255 255 / 0.2) inset; }
+.vprev__btn { position: absolute; top: 9px; right: 9px; display: inline-flex; align-items: center; gap: 5px; color: #f3f5fb; font-size: 11px; font-weight: 600; background: rgb(23 27 36 / 0.92); border: 1px solid rgb(255 255 255 / 0.16); box-shadow: 0 4px 12px rgb(0 0 0 / 0.35), 0 1px 0 rgb(255 255 255 / 0.14) inset; }
 .vprev__pill { height: 24px; padding: 0 8px 0 7px; border-radius: 999px; }
 .vprev__round { width: 26px; height: 26px; justify-content: center; border-radius: 50%; }
 .vprev__soon { display: flex; align-items: center; gap: 8px; margin: 0; padding: 2px 16px 16px; font-size: 12px; line-height: 1.4; color: var(--text-secondary); }
@@ -63,13 +63,13 @@
 .tprev .sh { position: absolute; inset-inline-start: calc(30% + 12px); top: 6px; inset-inline-end: 6px; bottom: 6px; border-radius: 6px; padding: 8px; display: grid; gap: 6px; align-content: start; }
 .tprev .sh i { height: 6px; border-radius: 3px; display: block; }
 .tprev .sb i { display: block; height: 5px; border-radius: 3px; margin: 8px 8px 0; }
-.pv-dark { background: radial-gradient(80% 80% at 0% 0%, rgb(124 120 255 / 0.45), transparent 70%), #07080b; }
-.pv-dark .sb { background: rgb(30 31 42 / 0.8); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.15); }
+.pv-dark { background: #090b0e; }
+.pv-dark .sb { background: #171b24; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.10); }
 .pv-dark .sb i { background: rgb(255 255 255 / 0.2); }
-.pv-dark .sh { background: #0d0e13; }
+.pv-dark .sh { background: #11141b; }
 .pv-dark .sh i { background: rgb(255 255 255 / 0.12); }
 .pv-dark .sh i.a, .pv-light .sh i.a, .pv-sys .sh i.a { background: var(--accent-solid); width: 60%; }
-.pv-light { background: radial-gradient(80% 80% at 0% 0%, rgb(124 120 255 / 0.35), transparent 70%), #e6e8ee; }
+.pv-light { background: #e9ecf2; }
 .pv-light .sb { background: rgb(255 255 255 / 0.65); box-shadow: inset 0 1px 0 #fff; }
 .pv-light .sb i { background: rgb(16 20 40 / 0.15); }
 .pv-light .sh { background: #fbfbfd; }

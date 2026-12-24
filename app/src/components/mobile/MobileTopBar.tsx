@@ -240,7 +240,7 @@ export function MobileTopBar() {
             className="m-viewpill"
             onClick={(e) => openViewSwitcher(e.currentTarget)}
           >
-            <LogoMark size={20} glass="indigo" />
+            <LogoMark size={18} glass="indigo" />
             <span className="m-viewpill__title">{title}</span>
             <Icon name="chevron-down" size={15} className="text-tertiary" />
           </button>
@@ -251,7 +251,11 @@ export function MobileTopBar() {
             aria-label={limiter ? t("Speed limiter on · {limit}", { limit: `${formatBytes(limit)}/s` }) : t("Speed limiter off")}
             onClick={() => void actions.toggleLimiter()}
           >
-            <Icon name={limiter ? "speed-limiter" : "arrow-down"} size={13} />
+            {totalSpeed > 0 && !limiter ? (
+              <span className="m-speedpill__dot" aria-hidden="true" />
+            ) : (
+              <Icon name={limiter ? "speed-limiter" : "arrow-down"} size={13} />
+            )}
             <span>{totalSpeed > 0 ? formatSpeed(totalSpeed) : limiter ? `${formatBytes(limit)}/s` : t("Speed")}</span>
           </button>
           <button

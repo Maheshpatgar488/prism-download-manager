@@ -83,15 +83,15 @@ export function MobileBottomNav() {
 
   return (
     <>
-      <nav className="m-nav-wrap" aria-label={t("Primary navigation")}>
-        <div className="m-nav glass-strong">
+      <nav className="m-nav-wrap glass-strong" aria-label={t("Primary navigation")}>
+        <div className="m-nav">
           <button
             type="button"
             className={`m-nav__item${tab === "downloads" ? " is-active" : ""}`}
             aria-current={tab === "downloads" ? "page" : undefined}
             onClick={() => selectTab("downloads")}
           >
-            {tab === "downloads" && <motion.span layoutId="m-nav-pill" className="m-nav__pill" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
+            {tab === "downloads" && <motion.span layoutId="m-nav-pill" className="m-nav__pill" transition={{ duration: 0.14, ease: [0.23, 1, 0.32, 1] }} />}
             <span className="m-nav__icon">
               <Icon name="download" size={20} />
               {counts.activeDownloads > 0 && <span className="m-nav__badge">{counts.activeDownloads}</span>}
@@ -105,7 +105,7 @@ export function MobileBottomNav() {
             aria-current={tab === "queues" ? "page" : undefined}
             onClick={() => selectTab("queues")}
           >
-            {tab === "queues" && <motion.span layoutId="m-nav-pill" className="m-nav__pill" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
+            {tab === "queues" && <motion.span layoutId="m-nav-pill" className="m-nav__pill" transition={{ duration: 0.14, ease: [0.23, 1, 0.32, 1] }} />}
             <span className="m-nav__icon">
               <Icon name="queue" size={20} />
               {counts.runningQueues && <span className="m-nav__dot" />}
@@ -128,7 +128,7 @@ export function MobileBottomNav() {
             aria-current={tab === "send" ? "page" : undefined}
             onClick={() => selectTab("send")}
           >
-            {tab === "send" && <motion.span layoutId="m-nav-pill" className="m-nav__pill" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
+            {tab === "send" && <motion.span layoutId="m-nav-pill" className="m-nav__pill" transition={{ duration: 0.14, ease: [0.23, 1, 0.32, 1] }} />}
             <span className="m-nav__icon">
               <Icon name="send" size={20} />
             </span>
@@ -141,7 +141,7 @@ export function MobileBottomNav() {
             aria-current={tab === "hub" || tab === "tools" ? "page" : undefined}
             onClick={() => selectTab("hub")}
           >
-            {(tab === "hub" || tab === "tools") && <motion.span layoutId="m-nav-pill" className="m-nav__pill" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
+            {(tab === "hub" || tab === "tools") && <motion.span layoutId="m-nav-pill" className="m-nav__pill" transition={{ duration: 0.14, ease: [0.23, 1, 0.32, 1] }} />}
             <span className="m-nav__icon">
               <Icon name="more" size={20} />
             </span>
