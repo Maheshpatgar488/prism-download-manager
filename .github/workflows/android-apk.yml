@@ -59,10 +59,22 @@ jobs:
           echo "ANDROID_NDK_HOME=$NDK" >> "$GITHUB_ENV"
 
       - name: Install frontend dependencies & verify app
+        shell: bash
         run: |
+          set -euo pipefail
           npm ci --prefix app
-          npm run typecheck --prefix app
-          npm test --prefix app
+          ./app/node_modules/.bin/tsc -p app/tsconfig.json --noEmit
+          TEST_LOG="$(mktemp)"
+          if ! npm test --prefix app 2>&1 | tee "$TEST_LOG"; then
+            python3 - "$TEST_LOG" << 'PY'
+          import pathlib, re, sys
+          lines = pathlib.Path(sys.argv[1]).read_text(errors="replace").splitlines()
+          hits = [l.strip() for l in lines if re.search(r"FAIL|Error:|AssertionError|Expected|Received", l)]
+          for msg in (hits[:8] or lines[-8:]):
+              print(f"::error::{msg[:400]}")
+          PY
+            exit 1
+          fi
 
       - name: Prepare Tauri Android project & build debug APK
         working-directory: app
@@ -143,7 +155,17 @@ jobs:
           app_gradle.write_text(app_txt, encoding="utf-8")
           PY
 
-          npx tauri android build --apk --debug --target aarch64 --config src-tauri/tauri.android.conf.json
+          LOG_FILE="$(mktemp)"
+          if ! npx tauri android build --apk --debug --target aarch64 --config src-tauri/tauri.android.conf.json 2>&1 | tee "$LOG_FILE"; then
+            python3 - "$LOG_FILE" << 'PY'
+          import pathlib, re, sys
+          lines = pathlib.Path(sys.argv[1]).read_text(errors="replace").splitlines()
+          hits = [l.strip() for l in lines if re.search(r"error(\[E\d+\])?:|^e: |FAILURE:|Execution failed|Caused by:|panicked at", l)]
+          for msg in (hits[:8] or lines[-8:]):
+              print(f"::error::{msg[:400]}")
+          PY
+            exit 1
+          fi
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

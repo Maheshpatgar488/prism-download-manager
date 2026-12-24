@@ -19,14 +19,12 @@ export function MobileBottomNav() {
 
   const items = useApp((s) => s.items);
   const queues = useApp((s) => s.queues);
-  const sendTransfers = useApp((s) => s.sendTransfers);
 
   const counts = useMemo(() => {
     const activeDownloads = Object.values(items).filter((i) => !i.trashed && isActive(i.status)).length;
     const runningQueues = queues.some((q) => q.running);
-    const activeSends = Object.values(sendTransfers).filter((tr) => tr.state === "transferring" || tr.state === "waiting" || tr.state === "connecting").length;
-    return { activeDownloads, runningQueues, activeSends };
-  }, [items, queues, sendTransfers]);
+    return { activeDownloads, runningQueues };
+  }, [items, queues]);
 
   const selectTab = (next: MobileTab) => {
     clearRoutes();
@@ -133,7 +131,6 @@ export function MobileBottomNav() {
             {tab === "send" && <motion.span layoutId="m-nav-pill" className="m-nav__pill" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
             <span className="m-nav__icon">
               <Icon name="send" size={20} />
-              {counts.activeSends > 0 && <span className="m-nav__badge">{counts.activeSends}</span>}
             </span>
             <span className="m-nav__label">{t("Send")}</span>
           </button>

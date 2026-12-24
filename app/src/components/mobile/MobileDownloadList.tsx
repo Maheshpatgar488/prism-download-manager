@@ -135,7 +135,7 @@ const MobileDownloadCard = memo(function MobileDownloadCard({
   const eta = progress?.etaSecs ? formatDuration(progress.etaSecs) : null;
   const meta = metaLine(item, categories);
   const bytes = bytesLine(item, progress);
-  const showBar = !done || status === "processing";
+  const showBar = !done;
 
   const clearTimer = () => {
     if (longPressTimer.current != null) {
@@ -259,7 +259,7 @@ const MobileDownloadCard = memo(function MobileDownloadCard({
         </div>
       </div>
 
-      {showBar && <ProgressBar value={fraction} state={view.bar} label={item.fileName} />}
+      {showBar && <ProgressBar value={status === "processing" ? null : fraction} state={view.bar} label={item.fileName} />}
 
       <div className="m-card__foot">
         <span className="m-badge" data-tone={missing ? "warning" : view.tone}>

@@ -1190,8 +1190,6 @@ const commands: Record<string, (args: Record<string, unknown>) => unknown> = {
   android_request_notifications: () => true,
   android_check_notifications: () => true,
   android_take_intent: () => undefined,
-  check_update: () => null,
-  install_update: () => undefined,
 };
 
 function setQueue(id: string, running: boolean) {
