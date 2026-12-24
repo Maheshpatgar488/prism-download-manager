@@ -146,9 +146,6 @@ jobs:
 
               """
           )
-          if "signingConfigs" not in app_txt:
-              assert "    buildTypes {" in app_txt, "buildTypes block missing in app/build.gradle.kts"
-              app_txt = app_txt.replace("    buildTypes {", signing_block + "    buildTypes {", 1)
           if 'signingConfig = signingConfigs.getByName("debug")' not in app_txt:
               assert 'getByName("debug") {' in app_txt, "debug buildType missing in app/build.gradle.kts"
               app_txt = app_txt.replace(
@@ -156,6 +153,9 @@ jobs:
                   'getByName("debug") {\n            signingConfig = signingConfigs.getByName("debug")',
                   1,
               )
+          if "signingConfigs" not in app_txt:
+              assert "    buildTypes {" in app_txt, "buildTypes block missing in app/build.gradle.kts"
+              app_txt = app_txt.replace("    buildTypes {", signing_block + "    buildTypes {", 1)
 
           rustls_block = textwrap.dedent(
               r"""
