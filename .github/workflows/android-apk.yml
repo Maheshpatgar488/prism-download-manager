@@ -52,7 +52,7 @@ jobs:
             SDKMANAGER="$(find "$SDK/cmdline-tools" -name sdkmanager -type f | head -n 1)"
           fi
           yes | "$SDKMANAGER" --licenses >/dev/null || true
-          "$SDKMANAGER" "platforms;android-35" "platforms;android-36" "build-tools;35.0.0" "ndk;27.2.12479018"
+          "$SDKMANAGER" "platforms;android-35" "platforms;android-36" "build-tools;35.0.0" "build-tools;36.0.0" "ndk;27.2.12479018"
 
           NDK="$SDK/ndk/27.2.12479018"
           echo "NDK_HOME=$NDK" >> "$GITHUB_ENV"
@@ -87,12 +87,11 @@ jobs:
 
           npx tauri android init --ci --config src-tauri/tauri.android.conf.json
 
-          # Overlay custom Kotlin host, AndroidManifest, icons, XML resources, and Gradle properties
+          # Overlay custom Kotlin host, AndroidManifest, icons, XML resources, and ProGuard rules
           rm -rf src-tauri/gen/android/app/src/main
           cp -R "$CUSTOM/android/app/src/main" src-tauri/gen/android/app/src/main
           cp "$CUSTOM/android/app/proguard-rules.pro" src-tauri/gen/android/app/proguard-rules.pro
           cp "$CUSTOM/android/app/tauri.properties" src-tauri/gen/android/app/tauri.properties
-          cp "$CUSTOM/android/gradle.properties" src-tauri/gen/android/gradle.properties
 
           # Preserve Tauri CLI generated buildSrc/gradlew/tauri.*.gradle* while keeping our custom build.gradle.kts tweaks
           python3 - << 'PY'
@@ -176,8 +175,8 @@ jobs:
           for idx in hit_indices[:12]:
               for j in range(max(0, idx - 1), min(len(lines), idx + 5)):
                   chosen.add(j)
-          selected = [lines[i] for i in sorted(chosen)]
-          tail = lines[-60:]
+          selected = [lines[i][:300] for i in sorted(chosen)]
+          tail = [l[:300] for l in lines[-60:]]
           chunks = [
               ("Error context", "\n".join(selected[:45])),
               ("Tail 1", "\n".join(tail[:20])),
