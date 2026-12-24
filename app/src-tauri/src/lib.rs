@@ -398,6 +398,7 @@ pub fn run() {
             commands::android_request_notifications,
             commands::android_check_notifications,
             commands::android_take_intent,
+            commands::android_get_safe_insets,
             announcements::announcements_feed,
             announcements::announcements_check,
             send::send_start,

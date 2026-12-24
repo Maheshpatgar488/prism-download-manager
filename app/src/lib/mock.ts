@@ -1190,6 +1190,7 @@ const commands: Record<string, (args: Record<string, unknown>) => unknown> = {
   android_request_notifications: () => true,
   android_check_notifications: () => true,
   android_take_intent: () => undefined,
+  android_get_safe_insets: () => ({ top: 0, bottom: 0, left: 0, right: 0, ime: 0 }),
 };
 
 function setQueue(id: string, running: boolean) {

@@ -104,7 +104,7 @@ export function MobileHubView() {
   ];
 
   return (
-    <div className="m-scroll">
+    <div className="m-scroll m-scroll--hub">
       <section className="m-qcard" style={{ marginBottom: 14 }}>
         <div className="m-qcard__top">
           <div className="m-qcard__meta">

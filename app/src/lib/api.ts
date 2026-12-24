@@ -360,7 +360,16 @@ export const api = {
   androidRequestNotifications: () => invoke<boolean>("android_request_notifications"),
   androidCheckNotifications: () => invoke<boolean>("android_check_notifications"),
   androidTakeIntent: () => invoke<void>("android_take_intent"),
+  androidGetSafeInsets: () => invoke<SafeInsets>("android_get_safe_insets"),
 };
+
+export interface SafeInsets {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+  ime: number;
+}
 
 export interface ToolInfo {
   tool?: string;

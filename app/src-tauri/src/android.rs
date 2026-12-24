@@ -472,3 +472,10 @@ pub async fn check_notifications(app: &AppHandle) -> Result<bool, String> {
         .map_err(|e| e.to_string())?;
     Ok(res.granted)
 }
+
+pub async fn get_safe_insets(app: &AppHandle) -> Result<crate::commands::SafeInsets, String> {
+    let b = bridge(app)?;
+    b.0.run_mobile_plugin_async::<crate::commands::SafeInsets>("getSafeInsets", EmptyPayload {})
+        .await
+        .map_err(|e| e.to_string())
+}

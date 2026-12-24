@@ -37,6 +37,7 @@ import { useApp } from "../lib/store";
 import { attempt, toast } from "../lib/ui";
 import { copyText, pickFiles, pickFolder, readClipboardText, win } from "../lib/win";
 import { IS_ANDROID } from "../lib/platform";
+import { useIsMobileEmbedded } from "../components/mobile/MobileEmbeddedContext";
 import "../styles/send.css";
 
 /** What the window was opened with: files to send (from the list's menu, or dropped on Prism). */
@@ -60,6 +61,7 @@ async function choose(folder: boolean): Promise<string[]> {
  * them. Listens only while this window is open.
  */
 export default function SendWindow({ route }: { route: SendRoute }) {
+  const embedded = useIsMobileEmbedded();
   const [status, setStatus] = useState<SendStatus | null>(null);
   const [devices, setDevices] = useState<SendDevice[]>([]);
   const [transfers, setTransfers] = useState<Transfer[]>([]);
@@ -416,10 +418,14 @@ export default function SendWindow({ route }: { route: SendRoute }) {
       <footer className="dialog__footer send__footer">
         <Icon name="info" size={14} className="text-tertiary" />
         <span className="t-small text-tertiary">{t("Devices find each other on the same Wi‑Fi or network. Prism receives only while this window is open.")}</span>
-        <span className="spacer" />
-        <button type="button" className="btn btn--ghost" onClick={close}>
-          {t("Close")}
-        </button>
+        {!embedded && (
+          <>
+            <span className="spacer" />
+            <button type="button" className="btn btn--ghost" onClick={close}>
+              {t("Close")}
+            </button>
+          </>
+        )}
       </footer>
 
       {request && !requestHidden && <RequestDialog request={request} onDone={() => setRequest(null)} onHide={() => setRequestHidden(true)} />}

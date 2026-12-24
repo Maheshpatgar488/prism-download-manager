@@ -17,17 +17,22 @@ export function MobileQueuesView() {
   const c = useMemo(() => counts({ items } as AppState), [items]);
 
   return (
-    <div className="m-scroll m-scroll--list">
-      <div className="m-section-head">
-        <h2>{t("Queues")}</h2>
-        <button
-          type="button"
-          className="btn btn--sm btn--primary"
-          onClick={() => useUi.getState().openSheet({ kind: "scheduler", queueId: "new" })}
-        >
-          <Icon name="plus" size={15} /> {t("New queue")}
-        </button>
-      </div>
+    <>
+      <header className="m-topbar">
+        <div className="m-topbar__row" style={{ justifyContent: "space-between" }}>
+          <h2 style={{ fontSize: 19, fontWeight: 650, letterSpacing: "var(--tracking-tight)" }}>
+            {t("Queues")}
+          </h2>
+          <button
+            type="button"
+            className="btn btn--sm btn--primary"
+            onClick={() => useUi.getState().openSheet({ kind: "scheduler", queueId: "new" })}
+          >
+            <Icon name="plus" size={15} /> {t("New queue")}
+          </button>
+        </div>
+      </header>
+      <div className="m-scroll m-scroll--list">
 
       {queues.map((q) => {
         const count = c.byQueue[q.id] ?? 0;
@@ -93,6 +98,7 @@ export function MobileQueuesView() {
           </section>
         );
       })}
-    </div>
+      </div>
+    </>
   );
 }

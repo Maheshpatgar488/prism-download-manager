@@ -1398,6 +1398,16 @@ pub async fn android_check_notifications(app: AppHandle) -> CmdResult<bool> {
     }
 }
 
+#[derive(serde::Serialize, serde::Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct SafeInsets {
+    pub top: i32,
+    pub bottom: i32,
+    pub left: i32,
+    pub right: i32,
+    pub ime: i32,
+}
+
 #[tauri::command]
 pub async fn android_take_intent(app: AppHandle) -> CmdResult<()> {
     #[cfg(target_os = "android")]
@@ -1407,4 +1417,17 @@ pub async fn android_take_intent(app: AppHandle) -> CmdResult<()> {
     #[cfg(not(target_os = "android"))]
     let _ = app;
     Ok(())
+}
+
+#[tauri::command]
+pub async fn android_get_safe_insets(app: AppHandle) -> CmdResult<SafeInsets> {
+    #[cfg(target_os = "android")]
+    {
+        crate::android::get_safe_insets(&app).await
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        Ok(SafeInsets::default())
+    }
 }

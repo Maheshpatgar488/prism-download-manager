@@ -134,16 +134,41 @@ export function App() {
     };
   }, [route.name, mobile]);
 
-  // Consume deep links, magnets, .torrent files, or share intents delivered to PrismActivity on Android.
+  // Consume deep links, magnets, .torrent files, or share intents delivered to PrismActivity on Android,
+  // and keep native status-bar / nav-bar / display-cutout insets synced to CSS vars.
   useEffect(() => {
-    if (!IS_ANDROID || !ready || route.name !== "main") return;
-    const take = () => void api.androidTakeIntent().catch(() => {});
-    take();
-    const onVis = () => {
-      if (document.visibilityState === "visible") take();
+    if (!IS_ANDROID || route.name !== "main") return;
+    const syncInsets = () => {
+      void api.androidGetSafeInsets().then((ins) => {
+        if (!ins) return;
+        if (ins.top <= 0 && ins.bottom <= 0 && ins.left <= 0 && ins.right <= 0) return;
+        const s = document.documentElement.style;
+        s.setProperty("--android-safe-top", `${Math.max(0, ins.top)}px`);
+        s.setProperty("--android-safe-bottom", `${Math.max(0, ins.bottom)}px`);
+        s.setProperty("--android-safe-left", `${Math.max(0, ins.left)}px`);
+        s.setProperty("--android-safe-right", `${Math.max(0, ins.right)}px`);
+        s.setProperty("--android-safe-ime", `${Math.max(0, ins.ime)}px`);
+      }).catch(() => {});
     };
+    syncInsets();
+    const timer = window.setTimeout(syncInsets, 250);
+    const onResize = () => syncInsets();
+    const onVis = () => {
+      if (document.visibilityState === "visible") {
+        syncInsets();
+        if (ready) void api.androidTakeIntent().catch(() => {});
+      }
+    };
+    if (ready) void api.androidTakeIntent().catch(() => {});
+    window.addEventListener("resize", onResize);
+    window.addEventListener("orientationchange", onResize);
     document.addEventListener("visibilitychange", onVis);
-    return () => document.removeEventListener("visibilitychange", onVis);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("resize", onResize);
+      window.removeEventListener("orientationchange", onResize);
+      document.removeEventListener("visibilitychange", onVis);
+    };
   }, [ready, route.name]);
 
   // The tray menu and notifications follow the language the main window uses.

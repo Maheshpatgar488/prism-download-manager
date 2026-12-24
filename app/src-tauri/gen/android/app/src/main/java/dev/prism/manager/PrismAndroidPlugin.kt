@@ -18,6 +18,8 @@ import android.webkit.MimeTypeMap
 import android.webkit.WebView
 import androidx.activity.result.ActivityResult
 import androidx.core.content.FileProvider
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import app.tauri.PermissionState
 import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.Command
@@ -237,11 +239,87 @@ class PrismAndroidPlugin(private val activity: Activity) : Plugin(activity) {
         }
     }
 
+    data class SafeInsetsData(
+        val top: Int = 0,
+        val bottom: Int = 0,
+        val left: Int = 0,
+        val right: Int = 0,
+        val ime: Int = 0,
+    )
+
+    @Volatile
+    private var hostWebView: WebView? = null
+
+    @Volatile
+    private var lastSafeInsets: SafeInsetsData = SafeInsetsData()
+
+    private fun computeInsets(insets: WindowInsetsCompat?): SafeInsetsData {
+        if (insets == null) return lastSafeInsets
+        val density = activity.resources.displayMetrics.density.coerceAtLeast(1f)
+        val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+        val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+        val next = SafeInsetsData(
+            top = kotlin.math.ceil((bars.top / density).toDouble()).toInt(),
+            bottom = kotlin.math.ceil((bars.bottom / density).toDouble()).toInt(),
+            left = kotlin.math.ceil((bars.left / density).toDouble()).toInt(),
+            right = kotlin.math.ceil((bars.right / density).toDouble()).toInt(),
+            ime = kotlin.math.ceil((ime.bottom / density).toDouble()).toInt(),
+        )
+        lastSafeInsets = next
+        return next
+    }
+
+    private fun pushSafeInsets(webView: WebView, s: SafeInsetsData) {
+        if (s.top <= 0 && s.bottom <= 0 && s.left <= 0 && s.right <= 0) return
+        val js =
+            "(function(){var r=document.documentElement;if(!r)return;" +
+                "r.style.setProperty('--android-safe-top','${s.top}px');" +
+                "r.style.setProperty('--android-safe-bottom','${s.bottom}px');" +
+                "r.style.setProperty('--android-safe-left','${s.left}px');" +
+                "r.style.setProperty('--android-safe-right','${s.right}px');" +
+                "r.style.setProperty('--android-safe-ime','${s.ime}px');})();"
+        webView.post {
+            webView.evaluateJavascript(js, null)
+        }
+    }
+
     override fun load(webView: WebView) {
+        hostWebView = webView
         webView.settings.apply {
             domStorageEnabled = true
             useWideViewPort = true
             loadWithOverviewMode = true
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(webView) { v, windowInsets ->
+            val computed = computeInsets(windowInsets)
+            pushSafeInsets(webView, computed)
+            ViewCompat.onApplyWindowInsets(v, windowInsets)
+        }
+        webView.post {
+            ViewCompat.requestApplyInsets(webView)
+            val rootInsets = ViewCompat.getRootWindowInsets(webView)
+                ?: activity.window?.decorView?.let { ViewCompat.getRootWindowInsets(it) }
+            pushSafeInsets(webView, computeInsets(rootInsets))
+        }
+    }
+
+    @Command
+    fun getSafeInsets(invoke: Invoke) {
+        activity.runOnUiThread {
+            val target = hostWebView ?: activity.window?.decorView
+            val rootInsets = target?.let { ViewCompat.getRootWindowInsets(it) }
+                ?: activity.window?.decorView?.let { ViewCompat.getRootWindowInsets(it) }
+            val s = computeInsets(rootInsets)
+            hostWebView?.let { pushSafeInsets(it, s) }
+            invoke.resolve(
+                JSObject().apply {
+                    put("top", s.top)
+                    put("bottom", s.bottom)
+                    put("left", s.left)
+                    put("right", s.right)
+                    put("ime", s.ime)
+                },
+            )
         }
     }
 

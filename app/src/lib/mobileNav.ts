@@ -15,6 +15,7 @@ export function useIsMobileLayout(): boolean {
       const next = isMobileViewport();
       setMobile(next);
       document.documentElement.dataset.mobile = IS_ANDROID || next ? "1" : "0";
+      document.documentElement.dataset.android = IS_ANDROID ? "1" : "0";
     };
     sync();
     const mq = window.matchMedia?.(MOBILE_MEDIA_QUERY);

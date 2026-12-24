@@ -5,12 +5,39 @@
    ========================================================================== */
 
 :root {
-  --safe-top: env(safe-area-inset-top, 0px);
-  --safe-bottom: env(safe-area-inset-bottom, 0px);
-  --safe-left: env(safe-area-inset-left, 0px);
-  --safe-right: env(safe-area-inset-right, 0px);
+  --android-safe-top: 0px;
+  --android-safe-bottom: 0px;
+  --android-safe-left: 0px;
+  --android-safe-right: 0px;
+  --android-safe-ime: 0px;
+  --safe-top: max(env(safe-area-inset-top, 0px), var(--android-safe-top));
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--android-safe-bottom));
+  --safe-left: max(env(safe-area-inset-left, 0px), var(--android-safe-left));
+  --safe-right: max(env(safe-area-inset-right, 0px), var(--android-safe-right));
   --m-nav-h: 64px;
   --m-tabbar-offset: calc(var(--m-nav-h) + var(--safe-bottom) + 18px);
+}
+
+html[data-android="1"] {
+  --android-safe-top: 32px;
+  --android-safe-bottom: 18px;
+}
+
+.m-shell::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--safe-top);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--bg-canvas, #090b10) 92%, transparent) 0%,
+    color-mix(in srgb, var(--bg-canvas, #090b10) 72%, transparent) 72%,
+    transparent 100%
+  );
+  pointer-events: none;
+  z-index: 35;
 }
 
 /* ---- Mobile root shell --------------------------------------------------- */
@@ -210,9 +237,14 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   overscroll-behavior-y: contain;
   -webkit-overflow-scrolling: touch;
-  padding: 10px max(12px, var(--safe-right)) calc(var(--m-tabbar-offset) + 12px) max(12px, var(--safe-left));
+  padding: 10px max(14px, var(--safe-right)) calc(var(--m-tabbar-offset) + 20px) max(14px, var(--safe-left));
+}
+
+.m-scroll--hub {
+  padding-top: calc(var(--safe-top) + 12px);
 }
 
 .m-scroll--list {
@@ -850,8 +882,49 @@
   display: flex;
   flex-direction: column;
   overflow-y: auto;
+  overflow-x: hidden;
   overscroll-behavior-y: contain;
-  padding: calc(var(--safe-top) + 6px) max(8px, var(--safe-right)) calc(var(--m-tabbar-offset) + 8px) max(8px, var(--safe-left));
+  -webkit-overflow-scrolling: touch;
+  padding: 0;
+}
+
+.m-tabpage > .wframe--embedded {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  width: 100%;
+  height: auto;
+}
+
+.m-tabpage > .wframe--embedded > .m-sheet__head {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  padding: calc(var(--safe-top) + 8px) max(14px, var(--safe-right)) 10px max(14px, var(--safe-left));
+  margin: 0;
+  background: color-mix(in srgb, var(--bg-canvas, #090b10) 86%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(1.25);
+  backdrop-filter: blur(18px) saturate(1.25);
+  border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
+}
+
+.m-tabpage > .wframe--embedded > .wbody {
+  flex: 1 0 auto;
+  min-width: 0;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  padding: 12px max(14px, var(--safe-right)) 14px max(14px, var(--safe-left));
+}
+
+.m-tabpage > .wframe--embedded > .wbody:last-child {
+  padding-bottom: calc(var(--m-tabbar-offset) + 18px);
+}
+
+.m-tabpage > .wframe--embedded > .dialog__footer {
+  height: auto;
+  padding: 10px max(14px, var(--safe-right)) calc(var(--m-tabbar-offset) + 14px) max(14px, var(--safe-left));
 }
 
 .m-tabpage .wframe {
@@ -976,9 +1049,7 @@ html[data-mobile="1"] .srow .withbtn {
   width: 100%;
 }
 
-html[data-mobile="1"] .sched,
-html[data-mobile="1"] .grabber,
-html[data-mobile="1"] .send {
+html[data-mobile="1"] .grabber {
   flex-direction: column;
 }
 
@@ -988,10 +1059,354 @@ html[data-mobile="1"] .video__grid {
   grid-template-columns: minmax(0, 1fr);
 }
 
+html[data-mobile="1"],
+html[data-mobile="1"] body,
+html[data-mobile="1"] #root {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+html[data-mobile="1"] .card,
+html[data-mobile="1"] .m-qcard,
+html[data-mobile="1"] .m-card,
+html[data-mobile="1"] .m-sheet__body {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Settings navigation & form rows */
+html[data-mobile="1"] .snav,
+html[data-mobile="1"] .snav nav {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+html[data-mobile="1"] .snav nav {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  scroll-padding-inline: 8px;
+  padding: 2px 2px 6px;
+}
+
+html[data-mobile="1"] .snav nav::-webkit-scrollbar {
+  display: none;
+}
+
+html[data-mobile="1"] .snav button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+html[data-mobile="1"] .srow {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  padding: 12px 14px;
+}
+
+html[data-mobile="1"] .srow__txt {
+  flex: 1 1 175px;
+  min-width: 0;
+}
+
+html[data-mobile="1"] .srow > button.input.select,
+html[data-mobile="1"] .srow > .inline,
+html[data-mobile="1"] .srow > .chiplist,
+html[data-mobile="1"] .srow > .chips,
+html[data-mobile="1"] .srow > .codebox,
+html[data-mobile="1"] .srow > .slider,
+html[data-mobile="1"] .srow > .segmented,
+html[data-mobile="1"] .srow .withbtn {
+  flex: 1 1 100%;
+  width: 100% !important;
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-mobile="1"] .srow > .inline {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+html[data-mobile="1"] .srow > .inline > .input,
+html[data-mobile="1"] .srow > .inline > label.input {
+  flex: 1 1 96px;
+  width: auto !important;
+  min-width: 96px;
+  max-width: 100%;
+}
+
+html[data-mobile="1"] .srow > .inline > button,
+html[data-mobile="1"] .srow > .inline > .select {
+  max-width: 100%;
+}
+
+html[data-mobile="1"] .chiplist,
+html[data-mobile="1"] .chiplist > * {
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+html[data-mobile="1"] .chiplist__add,
+html[data-mobile="1"] .chiplist__row,
+html[data-mobile="1"] .chiplist__chips {
+  flex-wrap: wrap;
+  max-width: 100%;
+  min-width: 0;
+}
+
+html[data-mobile="1"] .chiplist__input {
+  flex: 1 1 120px;
+  min-width: 0 !important;
+  width: 100%;
+  max-width: 100%;
+}
+
+html[data-mobile="1"] .chiplist .input,
+html[data-mobile="1"] .chiplist input {
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-mobile="1"] .themes {
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+}
+
+html[data-mobile="1"] .accents__note {
+  margin-left: 0;
+  flex-basis: 100%;
+}
+
+html[data-mobile="1"] .schart,
+html[data-mobile="1"] .howto,
+html[data-mobile="1"] .guide-card {
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+/* Prism Send (2-col desktop grid -> vertical stack) */
+html[data-mobile="1"] .send.wbody {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  height: auto;
+  min-height: 0;
+  overflow: visible;
+}
+
+html[data-mobile="1"] .send__side,
+html[data-mobile="1"] .send__main {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow: visible;
+}
+
+html[data-mobile="1"] .send__side > *,
+html[data-mobile="1"] .send__main > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-mobile="1"] .sdevs__list {
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+html[data-mobile="1"] .send__go {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+html[data-mobile="1"] .send__go > .btn {
+  flex: 1 1 140px;
+}
+
+html[data-mobile="1"] .send__button {
+  width: 100%;
+  justify-content: center;
+}
+
+html[data-mobile="1"] .send__footer {
+  flex-wrap: wrap;
+  gap: 8px;
+  height: auto;
+}
+
+/* Scheduler */
+html[data-mobile="1"] .sched {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: auto;
+  overflow: visible;
+}
+
+html[data-mobile="1"] .sched__side,
+html[data-mobile="1"] .sched__main {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-mobile="1"] .frow {
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+
+html[data-mobile="1"] .frow__lbl {
+  flex: 1 1 100%;
+  width: 100%;
+  text-align: left;
+}
+
+html[data-mobile="1"] .frow > .input,
+html[data-mobile="1"] .frow > label.input,
+html[data-mobile="1"] .frow > button.input.select {
+  flex: 1 1 140px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-mobile="1"] .after {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+html[data-mobile="1"] .days {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+html[data-mobile="1"] .frow2 {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+/* Grabber */
+html[data-mobile="1"] .grab .steps {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+html[data-mobile="1"] .kp {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+html[data-mobile="1"] .results {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+html[data-mobile="1"] .grab .grow2 {
+  flex: 1 1 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-mobile="1"] .row-save {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+html[data-mobile="1"] .row-save > .input,
+html[data-mobile="1"] .row-save > .withbtn {
+  flex: 1 1 180px;
+  min-width: 0;
+  width: 100%;
+}
+
+/* Details sheet & windows */
+html[data-mobile="1"] .details .panel {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+html[data-mobile="1"] .panel__speed {
+  justify-content: flex-start;
+  text-align: left;
+}
+
+html[data-mobile="1"] .meter__row {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+html[data-mobile="1"] .kpis {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+html[data-mobile="1"] .lane {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+html[data-mobile="1"] .kv__row {
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+html[data-mobile="1"] .kv__row > :last-child {
+  min-width: 0;
+  word-break: break-word;
+}
+
+html[data-mobile="1"] .row3 {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+html[data-mobile="1"] .batch__head,
+html[data-mobile="1"] .batch__save,
+html[data-mobile="1"] .complete__top,
+html[data-mobile="1"] .vhead,
+html[data-mobile="1"] .vopt {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+html[data-mobile="1"] .vhead > *,
+html[data-mobile="1"] .complete__top > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+html[data-mobile="1"] .capture,
+html[data-mobile="1"] .torrent,
+html[data-mobile="1"] .batch,
+html[data-mobile="1"] .video,
+html[data-mobile="1"] .toolswin,
+html[data-mobile="1"] .complete {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Modals with safe-area bounds */
+html[data-mobile="1"] .modal-scrim {
+  padding: calc(var(--safe-top) + 12px) max(12px, var(--safe-right)) calc(var(--safe-bottom) + 12px) max(12px, var(--safe-left));
+}
+
+html[data-mobile="1"] .modal {
+  width: 100% !important;
+  max-width: 100%;
+  max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 24px);
+  overflow-y: auto;
+}
+
 /* On narrow desktop webview resize without mobile shell overrides, keep usable padding. */
 @media (max-width: 767px) {
   .guide__card {
     width: min(100vw - 16px, 560px);
-    max-height: calc(100dvh - 24px);
+    max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 24px);
   }
 }
