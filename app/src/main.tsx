@@ -8,6 +8,7 @@ import "./styles/main.css";
 import "./styles/windows.css";
 import "./styles/sheets.css";
 import "./styles/guide.css";
+import "./styles/send.css";
 import "./styles/mobile.css";
 import { App } from "./App";
 

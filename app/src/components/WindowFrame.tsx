@@ -77,7 +77,7 @@ export function WindowFrame({ kind, title, icon, actions, onClose, minimizable, 
     return (
       <div className={`wframe wframe--embedded ${className ?? ""}`}>
         {!bare && (
-          <header className="m-sheet__head" style={{ paddingInline: 8, paddingBottom: 10 }}>
+          <header className="m-sheet__head">
             {icon}
             <div className="m-sheet__titles">
               <h2 className="m-sheet__title">{title}</h2>

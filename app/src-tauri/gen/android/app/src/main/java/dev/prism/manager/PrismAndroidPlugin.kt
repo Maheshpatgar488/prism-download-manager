@@ -253,17 +253,31 @@ class PrismAndroidPlugin(private val activity: Activity) : Plugin(activity) {
     @Volatile
     private var lastSafeInsets: SafeInsetsData = SafeInsetsData()
 
-    private fun computeInsets(insets: WindowInsetsCompat?): SafeInsetsData {
-        if (insets == null) return lastSafeInsets
+    private fun dimenDp(name: String): Int {
+        val resId = activity.resources.getIdentifier(name, "dimen", "android")
+        if (resId <= 0) return 0
+        val px = activity.resources.getDimensionPixelSize(resId)
         val density = activity.resources.displayMetrics.density.coerceAtLeast(1f)
-        val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-        val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+        return kotlin.math.ceil((px / density).toDouble()).toInt()
+    }
+
+    private fun computeInsets(insets: WindowInsetsCompat?): SafeInsetsData {
+        val density = activity.resources.displayMetrics.density.coerceAtLeast(1f)
+        val bars = insets?.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+        val ime = insets?.getInsets(WindowInsetsCompat.Type.ime())
+        val rawTop = bars?.let { kotlin.math.ceil((it.top / density).toDouble()).toInt() } ?: 0
+        val rawBottom = bars?.let { kotlin.math.ceil((it.bottom / density).toDouble()).toInt() } ?: 0
+        val rawLeft = bars?.let { kotlin.math.ceil((it.left / density).toDouble()).toInt() } ?: 0
+        val rawRight = bars?.let { kotlin.math.ceil((it.right / density).toDouble()).toInt() } ?: 0
+        val rawIme = ime?.let { kotlin.math.ceil((it.bottom / density).toDouble()).toInt() } ?: 0
+        val fallbackTop = dimenDp("status_bar_height").coerceAtLeast(24)
+        val fallbackBottom = dimenDp("navigation_bar_height").coerceAtLeast(16)
         val next = SafeInsetsData(
-            top = kotlin.math.ceil((bars.top / density).toDouble()).toInt(),
-            bottom = kotlin.math.ceil((bars.bottom / density).toDouble()).toInt(),
-            left = kotlin.math.ceil((bars.left / density).toDouble()).toInt(),
-            right = kotlin.math.ceil((bars.right / density).toDouble()).toInt(),
-            ime = kotlin.math.ceil((ime.bottom / density).toDouble()).toInt(),
+            top = if (rawTop > 0) rawTop else lastSafeInsets.top.takeIf { it > 0 } ?: fallbackTop,
+            bottom = if (rawBottom > 0) rawBottom else lastSafeInsets.bottom.takeIf { it > 0 } ?: fallbackBottom,
+            left = if (rawLeft > 0) rawLeft else lastSafeInsets.left,
+            right = if (rawRight > 0) rawRight else lastSafeInsets.right,
+            ime = rawIme,
         )
         lastSafeInsets = next
         return next
@@ -283,24 +297,37 @@ class PrismAndroidPlugin(private val activity: Activity) : Plugin(activity) {
         }
     }
 
+    private fun syncCurrentInsets(webView: WebView) {
+        val rootInsets = ViewCompat.getRootWindowInsets(webView)
+            ?: activity.window?.decorView?.let { ViewCompat.getRootWindowInsets(it) }
+        pushSafeInsets(webView, computeInsets(rootInsets))
+    }
+
     override fun load(webView: WebView) {
         hostWebView = webView
         webView.settings.apply {
             domStorageEnabled = true
             useWideViewPort = true
-            loadWithOverviewMode = true
+            loadWithOverviewMode = false
+            textZoom = 100
         }
         ViewCompat.setOnApplyWindowInsetsListener(webView) { v, windowInsets ->
-            val computed = computeInsets(windowInsets)
-            pushSafeInsets(webView, computed)
+            pushSafeInsets(webView, computeInsets(windowInsets))
             ViewCompat.onApplyWindowInsets(v, windowInsets)
+        }
+        activity.window?.decorView?.let { decor ->
+            ViewCompat.setOnApplyWindowInsetsListener(decor) { v, windowInsets ->
+                pushSafeInsets(webView, computeInsets(windowInsets))
+                ViewCompat.onApplyWindowInsets(v, windowInsets)
+            }
         }
         webView.post {
             ViewCompat.requestApplyInsets(webView)
-            val rootInsets = ViewCompat.getRootWindowInsets(webView)
-                ?: activity.window?.decorView?.let { ViewCompat.getRootWindowInsets(it) }
-            pushSafeInsets(webView, computeInsets(rootInsets))
+            activity.window?.decorView?.let { ViewCompat.requestApplyInsets(it) }
+            syncCurrentInsets(webView)
         }
+        webView.postDelayed({ syncCurrentInsets(webView) }, 150)
+        webView.postDelayed({ syncCurrentInsets(webView) }, 600)
     }
 
     @Command

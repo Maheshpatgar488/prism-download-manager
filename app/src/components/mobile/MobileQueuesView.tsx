@@ -25,10 +25,10 @@ export function MobileQueuesView() {
           </h2>
           <button
             type="button"
-            className="btn btn--sm btn--primary"
+            className="btn btn--primary"
             onClick={() => useUi.getState().openSheet({ kind: "scheduler", queueId: "new" })}
           >
-            <Icon name="plus" size={15} /> {t("New queue")}
+            <Icon name="plus" size={16} /> {t("New queue")}
           </button>
         </div>
       </header>
@@ -43,8 +43,8 @@ export function MobileQueuesView() {
                 className="file-tile"
                 style={{
                   ["--tint" as string]: q.running ? "var(--success)" : "var(--accent)",
-                  width: 38,
-                  height: 38,
+                  width: 40,
+                  height: 40,
                   borderRadius: 12,
                 }}
               >
@@ -63,36 +63,36 @@ export function MobileQueuesView() {
               {q.running ? (
                 <button
                   type="button"
-                  className="btn btn--sm"
+                  className="btn"
                   onClick={() => void attempt(api.stopQueue(q.id), t("Could not stop queue"))}
                 >
-                  <Icon name="stop-queue" size={15} /> {t("Stop queue")}
+                  <Icon name="stop-queue" size={16} /> {t("Stop queue")}
                 </button>
               ) : (
                 <button
                   type="button"
-                  className="btn btn--sm btn--primary"
+                  className="btn btn--primary"
                   onClick={() => void attempt(api.startQueue(q.id), t("Could not start queue"))}
                 >
-                  <Icon name="start-queue" size={15} /> {t("Start queue")}
+                  <Icon name="start-queue" size={16} /> {t("Start queue")}
                 </button>
               )}
               <button
                 type="button"
-                className="btn btn--sm"
+                className="btn"
                 onClick={() => {
                   setView({ kind: "queue", id: q.id });
                   setTab("downloads");
                 }}
               >
-                <Icon name="list" size={15} /> {t("Show items")}
+                <Icon name="list" size={16} /> {t("Show items")}
               </button>
               <button
                 type="button"
-                className="btn btn--sm"
+                className="btn"
                 onClick={() => useUi.getState().openSheet({ kind: "scheduler", queueId: q.id })}
               >
-                <Icon name="scheduler" size={15} /> {t("Schedule")}
+                <Icon name="scheduler" size={16} /> {t("Schedule")}
               </button>
             </div>
           </section>

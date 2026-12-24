@@ -137,7 +137,7 @@ export function App() {
   // Consume deep links, magnets, .torrent files, or share intents delivered to PrismActivity on Android,
   // and keep native status-bar / nav-bar / display-cutout insets synced to CSS vars.
   useEffect(() => {
-    if (!IS_ANDROID || route.name !== "main") return;
+    if (!IS_ANDROID) return;
     const syncInsets = () => {
       void api.androidGetSafeInsets().then((ins) => {
         if (!ins) return;

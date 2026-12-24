@@ -38,7 +38,6 @@ import { attempt, toast } from "../lib/ui";
 import { copyText, pickFiles, pickFolder, readClipboardText, win } from "../lib/win";
 import { IS_ANDROID } from "../lib/platform";
 import { useIsMobileEmbedded } from "../components/mobile/MobileEmbeddedContext";
-import "../styles/send.css";
 
 /** What the window was opened with: files to send (from the list's menu, or dropped on Prism). */
 export interface SendRoute {
