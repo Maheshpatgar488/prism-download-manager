@@ -1115,8 +1115,9 @@ mod mobile {
         open(app, "details", Some(id))
     }
 
-    pub fn open_progress(_app: &AppHandle, _id: &str) {
+    pub fn open_progress(_app: &AppHandle, _id: &str) -> tauri::Result<()> {
         // On Android, live progress renders inline in the download list and notification bar.
+        Ok(())
     }
 
     pub fn close_progress(_app: &AppHandle, _id: &str) {}
