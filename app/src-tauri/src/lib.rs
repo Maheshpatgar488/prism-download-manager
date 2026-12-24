@@ -834,24 +834,22 @@ fn maybe_open_progress_window(
     if cfg!(target_os = "android") {
         return;
     }
-    if !settings.general.show_progress_window {
-        return;
-    }
-    if matches!(item.status, prism_core::model::Status::Downloading) {
-        if !in_model_queue(item)
-            && opened.insert(item.id.clone())
+    if item.status.is_active() {
+        if settings.general.show_progress_window
+            && !(settings.general.progress_window_in_background_only && main_in_view(app))
+            && !in_model_queue(item)
+            && !opened.contains(&item.id)
             && windows::count(app, "progress") < MAX_DOWNLOAD_WINDOWS
         {
-            let _ = windows::open_progress(app, &item.id);
+            opened.insert(item.id.clone());
+            if let Err(e) = windows::open_progress(app, &item.id) {
+                tracing::error!("could not open the progress window: {e}");
+            }
         }
-    } else if matches!(
-        item.status,
-        prism_core::model::Status::Completed | prism_core::model::Status::Cancelled
-    ) {
-        opened.remove(&item.id);
-        if matches!(item.status, prism_core::model::Status::Completed) {
-            windows::close_progress(app, &item.id);
-        }
+    } else if opened.remove(&item.id)
+        && item.status == prism_core::model::Status::Completed
+    {
+        windows::close_progress(app, &item.id);
     }
 }
 
@@ -936,7 +934,7 @@ fn side_effects(
             {
                 let app2 = app.clone();
                 let item2 = item.clone();
-                let auto_extract = settings.downloads.extract_archives;
+                let auto_extract = settings.archives.auto_extract;
                 tauri::async_runtime::spawn(async move {
                     android::export_completed(&app2, &item2, auto_extract).await;
                 });

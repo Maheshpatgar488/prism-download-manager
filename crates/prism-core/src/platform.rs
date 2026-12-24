@@ -80,6 +80,7 @@ pub fn run_shell(command_line: &str) -> PResult<()> {
     Ok(())
 }
 
+#[cfg(not(target_os = "android"))]
 fn run(cmd: &str, args: &[&str]) -> PResult<()> {
     let mut command = Command::new(cmd);
     use_system_env(command.args(args));
