@@ -59,8 +59,32 @@ fn on_event(app: &AppHandle, e: SendEvent) {
                     path.display()
                 );
             }
+            #[cfg(target_os = "android")]
+            {
+                let app2 = app.clone();
+                let path2 = path.clone();
+                let file_name = path2
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| "received".into());
+                let synthetic = prism_core::model::DownloadItem {
+                    id: format!("send-{}", uuid_simple()),
+                    kind: prism_core::model::ItemKind::Received,
+                    file_name,
+                    save_dir: path2
+                        .parent()
+                        .map(std::path::Path::to_path_buf)
+                        .unwrap_or_default(),
+                    category: "other".into(),
+                    ..Default::default()
+                };
+                tauri::async_runtime::spawn(async move {
+                    crate::android::export_completed(&app2, &synthetic, false).await;
+                });
+            }
         }
         // Someone wants to send something: the window asks for attention if it's in the back.
+        #[cfg(not(target_os = "android"))]
         SendEvent::Request(_) | SendEvent::Message(_) => {
             if let Some(w) = app.get_webview_window("send")
                 && !w.is_focused().unwrap_or(false)
@@ -68,9 +92,31 @@ fn on_event(app: &AppHandle, e: SendEvent) {
                 let _ = w.request_user_attention(Some(tauri::UserAttentionType::Informational));
             }
         }
+        #[cfg(target_os = "android")]
+        SendEvent::Transfer(_) => {
+            let app2 = app.clone();
+            let active = app.state::<Core>().active_count();
+            let send_active = app
+                .try_state::<Send>()
+                .is_some_and(|s| s.0.transfers().iter().any(|t| !t.state.is_over()));
+            tauri::async_runtime::spawn(async move {
+                crate::android::sync_foreground_service(&app2, active, 0, send_active).await;
+            });
+        }
         _ => {}
     }
+    #[cfg(target_os = "android")]
+    let _ = app.emit("send-event", &e);
+    #[cfg(not(target_os = "android"))]
     let _ = app.emit_to("send", "send-event", &e);
+}
+
+#[cfg(target_os = "android")]
+fn uuid_simple() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
 }
 
 /// Tests (e2e): `PRISM_SEND_LOOPBACK=1` listens on 127.0.0.1 only and doesn't announce;
@@ -362,7 +408,11 @@ fn inspect(path: PathBuf) -> PathInfo {
 }
 
 #[tauri::command]
-pub async fn send_inspect(paths: Vec<PathBuf>) -> CmdResult<Vec<PathInfo>> {
+pub async fn send_inspect(app: AppHandle, paths: Vec<PathBuf>) -> CmdResult<Vec<PathInfo>> {
+    #[cfg(target_os = "android")]
+    crate::android::materialize_paths(&app, None, &paths).await?;
+    #[cfg(not(target_os = "android"))]
+    let _ = app;
     tauri::async_runtime::spawn_blocking(move || paths.into_iter().map(inspect).collect())
         .await
         .map_err(|e| e.to_string())
@@ -371,5 +421,10 @@ pub async fn send_inspect(paths: Vec<PathBuf>) -> CmdResult<Vec<PathInfo>> {
 /// Opens (or brings forward) the Prism Send window, with files to send if given.
 #[tauri::command]
 pub async fn open_send(app: AppHandle, paths: Option<Vec<PathBuf>>) -> CmdResult<()> {
-    windows::open_send(&app, paths.unwrap_or_default()).map_err(|e| e.to_string())
+    let paths = paths.unwrap_or_default();
+    #[cfg(target_os = "android")]
+    if !paths.is_empty() {
+        crate::android::materialize_paths(&app, None, &paths).await?;
+    }
+    windows::open_send(&app, paths).map_err(|e| e.to_string())
 }

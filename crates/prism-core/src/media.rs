@@ -202,6 +202,11 @@ impl Core {
 
     /// Start jobs for a request; they run in the background.
     pub fn media_start(&self, req: MediaRequest) -> Result<Vec<MediaJob>> {
+        if cfg!(target_os = "android") && !matches!(req, MediaRequest::Zip { .. }) {
+            return Err(anyhow!(
+                "Convert and Make smaller require FFmpeg and are unavailable on Android; Pack into ZIP is supported"
+            ));
+        }
         let _rt = crate::rt::enter();
         let (paths, ops): (Vec<Vec<PathBuf>>, MediaOp) = match req {
             MediaRequest::Convert {

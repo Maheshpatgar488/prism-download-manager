@@ -4,9 +4,27 @@
 
 import { t } from "./i18n";
 
+export const IS_ANDROID = typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
 export const IS_MAC = typeof navigator !== "undefined" && /Macintosh|Mac OS X/i.test(navigator.userAgent);
 export const IS_WINDOWS = typeof navigator !== "undefined" && /Windows/i.test(navigator.userAgent);
-export const IS_LINUX = typeof navigator !== "undefined" && !IS_MAC && !IS_WINDOWS && /Linux|X11/i.test(navigator.userAgent);
+export const IS_LINUX =
+  typeof navigator !== "undefined" &&
+  !IS_MAC &&
+  !IS_WINDOWS &&
+  !IS_ANDROID &&
+  /Linux|X11/i.test(navigator.userAgent);
+export const CAN_DRAG_OUT = !IS_LINUX && !IS_ANDROID;
+export const MOBILE_MEDIA_QUERY = "(max-width: 767px)";
+
+export function hasMobileQueryParam(): boolean {
+  return typeof location !== "undefined" && /[?&]mobile=1\b/.test(location.search);
+}
+
+export function isMobileViewport(): boolean {
+  if (IS_ANDROID || hasMobileQueryParam()) return true;
+  if (typeof window === "undefined") return false;
+  return !!window.matchMedia?.(MOBILE_MEDIA_QUERY)?.matches;
+}
 
 /** Mac modifier glyphs, in Apple's order (⌃ ⌥ ⇧ ⌘ before the key). */
 const MAC_MODIFIERS: Record<string, string> = { Alt: "⌥", Shift: "⇧", Ctrl: "⌘" };
@@ -47,9 +65,11 @@ export function shortcutKey(e: { key: string; code: string }): string {
 }
 
 /** Reveals a file in the file manager. */
-export const showInFolderLabel = () => (IS_MAC ? t("Show in Finder") : t("Show in folder"));
+export const showInFolderLabel = () =>
+  IS_ANDROID ? t("Show in Downloads") : IS_MAC ? t("Show in Finder") : t("Show in folder");
 /** Opens a folder in the file manager. */
-export const openFolderLabel = () => (IS_MAC ? t("Open in Finder") : t("Open folder"));
+export const openFolderLabel = () =>
+  IS_ANDROID ? t("Open Downloads") : IS_MAC ? t("Open in Finder") : t("Open folder");
 /** The menu command for a download's properties dialog. */
 export const propertiesLabel = () => (IS_MAC ? t("Get Info") : t("Properties…"));
 /** The properties dialog's title. */

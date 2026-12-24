@@ -67,4 +67,15 @@ describe("platform wording", () => {
     // A letter of a Latin layout with no place to map stays itself.
     expect(shortcutKey({ key: "ö", code: "Semicolon" })).toBe("ö");
   });
+
+  it("identifies Android and excludes it from IS_LINUX and CAN_DRAG_OUT", async () => {
+    const ANDROID =
+      "Mozilla/5.0 (Linux; Android 15; Pixel 8 Build/AP3A.241005.015) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/130.0.0.0 Mobile Safari/537.36";
+    const p = await load(ANDROID);
+    expect(p.IS_ANDROID).toBe(true);
+    expect(p.IS_LINUX).toBe(false);
+    expect(p.CAN_DRAG_OUT).toBe(false);
+    expect(p.showInFolderLabel()).toBe("Show in Downloads");
+    expect(p.openFolderLabel()).toBe("Open Downloads");
+  });
 });

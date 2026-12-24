@@ -386,9 +386,11 @@ function Results({ projectId, files }: { projectId: string; files: FoundFile[] }
       <div className="results__foot">
         <div className="withbtn">
           <TextField value={dir} onChange={setDir} icon="folder" label={t("Save folder")} />
-          <button type="button" className="btn" onClick={async () => setDir((await pickFolder(dir)) ?? dir)}>
-            {t("Browse…")}
-          </button>
+          {!useApp.getState().capabilities.scopedStorage && (
+            <button type="button" className="btn" onClick={async () => setDir((await pickFolder(dir)) ?? dir)}>
+              {t("Browse…")}
+            </button>
+          )}
         </div>
         <Checkbox checked={keep} onChange={setKeep}>
           {t("Keep the site’s folder structure")}

@@ -122,16 +122,26 @@ function useSearchHits(body: RefObject<HTMLDivElement | null>, query: string, cu
 }
 
 export function SettingsSheet({ section }: { section?: string }) {
+  const cap = useApp((st) => st.capabilities);
   const [cur, setCur] = useState(section ?? "general");
   const [q, setQ] = useState("");
   const s = useApp((st) => st.settings);
+  const visibleSections = SECTIONS.filter(
+    (x) =>
+      !(x.id === "browser" && !cap.browserIpc) &&
+      !(x.id === "automation" && cap.isAndroid) &&
+      !(x.id === "shortcuts" && cap.isAndroid) &&
+      !(x.id === "security" && cap.isAndroid),
+  );
   const query = fold(q.trim());
   const index = useSearchIndex(!!query, s);
   const body = useRef<HTMLDivElement>(null);
   useSearchHits(body, query, cur, s);
   if (!s) return null;
-  const list = query ? SECTIONS.filter((x) => fold(t(x.label)).includes(query) || index?.get(x.id)?.some((text) => text.includes(query))) : SECTIONS;
-  const meta = SECTIONS.find((x) => x.id === cur) ?? SECTIONS[0];
+  const list = query
+    ? visibleSections.filter((x) => fold(t(x.label)).includes(query) || index?.get(x.id)?.some((text) => text.includes(query)))
+    : visibleSections;
+  const meta = visibleSections.find((x) => x.id === cur) ?? visibleSections[0];
   return (
     <div className="settings">
       <aside className="snav">
@@ -291,6 +301,7 @@ const Toggle = ({ title, hint, value, onChange, disabled }: { title: string; hin
 );
 
 function SectionBody({ id, s }: { id: string; s: Settings }) {
+  const cap = useApp((st) => st.capabilities);
   switch (id) {
     case "general": {
       // macOS calls the notification area the menu bar, and the texts say so everywhere else.
@@ -336,16 +347,20 @@ function SectionBody({ id, s }: { id: string; s: Settings }) {
             )}
           </Group>
           <Group title={t("Startup")}>
-            <Toggle
-              title={t("Launch at startup")}
-              hint={mac ? t("Opens at login and waits in the menu bar") : t("Start with Windows, minimized to the tray")}
-              value={s.general.launchAtStartup}
-              onChange={async (v) => {
-                await attempt(api.setAutostart(v), t("Could not change autostart"));
-                save({ general: { launchAtStartup: v } });
-              }}
-            />
-            <Toggle title={t("Start minimized")} value={s.general.startMinimized} onChange={(v) => save({ general: { startMinimized: v } })} />
+            {cap.autostart && !cap.isAndroid && (
+              <>
+                <Toggle
+                  title={t("Launch at startup")}
+                  hint={mac ? t("Opens at login and waits in the menu bar") : t("Start with Windows, minimized to the tray")}
+                  value={s.general.launchAtStartup}
+                  onChange={async (v) => {
+                    await attempt(api.setAutostart(v), t("Could not change autostart"));
+                    save({ general: { launchAtStartup: v } });
+                  }}
+                />
+                <Toggle title={t("Start minimized")} value={s.general.startMinimized} onChange={(v) => save({ general: { startMinimized: v } })} />
+              </>
+            )}
             <Toggle
               title={t("Continue downloads when Prism starts")}
               hint={t("What was downloading or waiting in a queue when Prism closed starts again")}
@@ -364,24 +379,30 @@ function SectionBody({ id, s }: { id: string; s: Settings }) {
                 ]}
               />
             </Row>
-            <Toggle
-              title={mac ? t("Close button keeps Prism in the menu bar") : t("Close button hides to the tray")}
-              hint={noTray ? t("Downloads keep running; quit with the power button in the toolbar") : mac ? t("Downloads keep running; quit from the menu bar icon") : t("Downloads keep running; quit from the tray menu")}
-              value={s.general.closeToTray}
-              onChange={(v) => save({ general: { closeToTray: v } })}
-            />
-            <Toggle
-              title={mac ? t("Hide the menu bar icon") : t("Hide the tray icon")}
-              hint={mac ? t("No menu bar icon; start Prism again to open its window.") : t("No tray icon; start Prism again to open its window.")}
-              value={s.general.hideTrayIcon}
-              onChange={(v) => save({ general: { hideTrayIcon: v } })}
-            />
-            {mac && (
-              <Toggle title={t("Hide the Dock icon")} hint={t("While Prism waits in the menu bar. The icon is back while its window is open")} value={s.general.hideDockIcon} onChange={(v) => save({ general: { hideDockIcon: v } })} />
+            {cap.autostart && !cap.isAndroid && (
+              <>
+                <Toggle
+                  title={mac ? t("Close button keeps Prism in the menu bar") : t("Close button hides to the tray")}
+                  hint={noTray ? t("Downloads keep running; quit with the power button in the toolbar") : mac ? t("Downloads keep running; quit from the menu bar icon") : t("Downloads keep running; quit from the tray menu")}
+                  value={s.general.closeToTray}
+                  onChange={(v) => save({ general: { closeToTray: v } })}
+                />
+                <Toggle
+                  title={mac ? t("Hide the menu bar icon") : t("Hide the tray icon")}
+                  hint={mac ? t("No menu bar icon; start Prism again to open its window.") : t("No tray icon; start Prism again to open its window.")}
+                  value={s.general.hideTrayIcon}
+                  onChange={(v) => save({ general: { hideTrayIcon: v } })}
+                />
+                {mac && (
+                  <Toggle title={t("Hide the Dock icon")} hint={t("While Prism waits in the menu bar. The icon is back while its window is open")} value={s.general.hideDockIcon} onChange={(v) => save({ general: { hideDockIcon: v } })} />
+                )}
+              </>
             )}
           </Group>
           <Group title={t("Updates")}>
-            <Toggle title={t("Check for updates automatically")} hint={t("Prism asks before installing; it restarts by itself and your downloads continue")} value={s.general.checkUpdates} onChange={(v) => save({ general: { checkUpdates: v } })} />
+            {cap.inAppUpdater && (
+              <Toggle title={t("Check for updates automatically")} hint={t("Prism asks before installing; it restarts by itself and your downloads continue")} value={s.general.checkUpdates} onChange={(v) => save({ general: { checkUpdates: v } })} />
+            )}
             <Toggle
               title={t("Show announcements")}
               hint={t("Now and then, news from Prism's authors, like a new community or a survey. Prism downloads one small file from GitHub for them and sends nothing about you.")}
@@ -398,12 +419,16 @@ function SectionBody({ id, s }: { id: string; s: Settings }) {
               <Toggle title={t("Skip it for files with a category")} hint={t("Videos, music, documents… start right away in their category's folder; other files still ask")} value={s.general.skipDialogForCategorized} onChange={(v) => save({ general: { skipDialogForCategorized: v } })} />
             )}
             <SecondaryDownloadSetting preference={s.downloads.secondaryAction} />
-            <Toggle title={t("Open a progress window for new downloads")} value={s.general.showProgressWindow} onChange={(v) => save({ general: { showProgressWindow: v } })} />
-            {s.general.showProgressWindow && (
-              <Toggle title={t("Only while the main window is closed")} hint={t("With the list on screen, downloads show there")} value={s.general.progressWindowInBackgroundOnly} onChange={(v) => save({ general: { progressWindowInBackgroundOnly: v } })} />
+            {!cap.isAndroid && (
+              <>
+                <Toggle title={t("Open a progress window for new downloads")} value={s.general.showProgressWindow} onChange={(v) => save({ general: { showProgressWindow: v } })} />
+                {s.general.showProgressWindow && (
+                  <Toggle title={t("Only while the main window is closed")} hint={t("With the list on screen, downloads show there")} value={s.general.progressWindowInBackgroundOnly} onChange={(v) => save({ general: { progressWindowInBackgroundOnly: v } })} />
+                )}
+              </>
             )}
             <Toggle title={t("Show the completion dialog")} value={s.general.showCompletionDialog} onChange={(v) => save({ general: { showCompletionDialog: v } })} />
-            {s.general.showCompletionDialog && (
+            {s.general.showCompletionDialog && !cap.isAndroid && (
               <Toggle title={t("Only while the main window is closed")} hint={t("With the list on screen, downloads show there")} value={s.general.completionWindowInBackgroundOnly} onChange={(v) => save({ general: { completionWindowInBackgroundOnly: v } })} />
             )}
           </Group>
@@ -438,10 +463,12 @@ function SectionBody({ id, s }: { id: string; s: Settings }) {
               />
             </Row>
           </Group>
-          <Group title={t("Clipboard")}>
-            <Toggle title={t("Watch the clipboard for links")} value={s.clipboard.monitor} onChange={(v) => save({ clipboard: { monitor: v } })} />
-            <Toggle title={t("Ask before adding copied links")} hint={t("Off = copied links go straight into the list, to start whenever you want")} value={s.clipboard.ask} onChange={(v) => save({ clipboard: { ask: v } })} />
-          </Group>
+          {cap.clipboardMonitor && (
+            <Group title={t("Clipboard")}>
+              <Toggle title={t("Watch the clipboard for links")} value={s.clipboard.monitor} onChange={(v) => save({ clipboard: { monitor: v } })} />
+              <Toggle title={t("Ask before adding copied links")} hint={t("Off = copied links go straight into the list, to start whenever you want")} value={s.clipboard.ask} onChange={(v) => save({ clipboard: { ask: v } })} />
+            </Group>
+          )}
         </>
       );
     }
@@ -451,10 +478,12 @@ function SectionBody({ id, s }: { id: string; s: Settings }) {
       return (
         <>
           <Group title={t("Where files go")}>
-            <Row title={t("Default folder")} hint={s.downloads.defaultDir}>
-              <button type="button" className="btn" onClick={() => void pickFolder(s.downloads.defaultDir).then((p) => p && save({ downloads: { defaultDir: p } }))}>
-                <Icon name="folder-open" size={15} /> {t("Change…")}
-              </button>
+            <Row title={t("Default folder")} hint={cap.scopedStorage ? t("Files are exported automatically to Downloads/Prism") : s.downloads.defaultDir}>
+              {!cap.scopedStorage && (
+                <button type="button" className="btn" onClick={() => void pickFolder(s.downloads.defaultDir).then((p) => p && save({ downloads: { defaultDir: p } }))}>
+                  <Icon name="folder-open" size={15} /> {t("Change…")}
+                </button>
+              )}
             </Row>
             <Toggle title={t("Sort into category folders")} hint={t("Video → Downloads\\Video, Programs → Downloads\\Programs …")} value={s.downloads.useCategoryFolders} onChange={(v) => save({ downloads: { useCategoryFolders: v } })} />
             <Row title={t("When the file already exists")}>
@@ -662,6 +691,20 @@ function SectionBody({ id, s }: { id: string; s: Settings }) {
         <>
           <Group title={t("Notifications")}>
             <Toggle title={t("System notifications")} hint={t("When downloads finish or fail while Prism is in the background")} value={s.general.notifications} onChange={(v) => save({ general: { notifications: v } })} />
+            {cap.isAndroid && (
+              <Row title={t("Android notification permission")} hint={t("Allow Android status bar progress and completion notifications")}>
+                <button
+                  type="button"
+                  className="btn btn--sm"
+                  onClick={async () => {
+                    const granted = await attempt(api.androidRequestNotifications(), t("Could not request notifications"));
+                    if (granted) toast(t("Notifications enabled"), { kind: "success" });
+                  }}
+                >
+                  {t("Check / Allow")}
+                </button>
+              </Row>
+            )}
           </Group>
           <Group title={t("Sounds")}>
             <Toggle title={t("Play sounds")} value={s.sounds.enabled} onChange={(v) => save({ sounds: { enabled: v } })} />
@@ -928,6 +971,7 @@ function VideoButtonLook({ s }: { s: Settings }) {
 }
 
 function Appearance({ s }: { s: Settings }) {
+  const cap = useApp((st) => st.capabilities);
   const light = document.documentElement.dataset.theme === "light";
   // The custom accent starts from the preset in use, so picking "Custom" changes nothing yet.
   const preset = ACCENTS.find(([id]) => id === (s.appearance.accent || "prism")) ?? ACCENTS[0];
@@ -1010,13 +1054,17 @@ function Appearance({ s }: { s: Settings }) {
           <p className="accents__note">{t("Accent tints selection, focus rings, progress and the window’s ambient light. Status colours never change.")}</p>
         </div>
       </Group>
-      <VideoButtonLook s={s} />
+      {cap.browserIpc && <VideoButtonLook s={s} />}
       <div className="twocol">
         <Group title={t("Materials & motion")}>
           <Toggle title={t("Liquid glass")} hint={t("Frosted, translucent sidebar & toolbars")} value={!s.appearance.reduceTransparency && !lightweight} disabled={lightweight} onChange={(v) => save({ appearance: { reduceTransparency: !v } })} />
-          <Toggle title={t("Window material")} hint={IS_MAC ? t("Vibrancy behind the window (restart window)") : t("Mica / vibrancy behind the window (restart window)")} value={s.appearance.windowMaterial && !lightweight} disabled={lightweight} onChange={(v) => save({ appearance: { windowMaterial: v } })} />
-          {/* Linux (#236): GTK gives a window its title bar when it's created, so the main window opens again with it. */}
-          <Toggle title={t("System title bar")} hint={IS_LINUX ? t("The system's own title bar and window frame instead of Prism's. The main window reopens to apply it.") : t("The system's own title bar and window frame instead of Prism's")} value={!!s.appearance.systemTitleBar} onChange={(v) => save({ appearance: { systemTitleBar: v } })} />
+          {!cap.isAndroid && (
+            <>
+              <Toggle title={t("Window material")} hint={IS_MAC ? t("Vibrancy behind the window (restart window)") : t("Mica / vibrancy behind the window (restart window)")} value={s.appearance.windowMaterial && !lightweight} disabled={lightweight} onChange={(v) => save({ appearance: { windowMaterial: v } })} />
+              {/* Linux (#236): GTK gives a window its title bar when it's created, so the main window opens again with it. */}
+              <Toggle title={t("System title bar")} hint={IS_LINUX ? t("The system's own title bar and window frame instead of Prism's. The main window reopens to apply it.") : t("The system's own title bar and window frame instead of Prism's")} value={!!s.appearance.systemTitleBar} onChange={(v) => save({ appearance: { systemTitleBar: v } })} />
+            </>
+          )}
           <Row title={t("Motion")}>
             <Segmented
               size="sm"
@@ -1033,16 +1081,20 @@ function Appearance({ s }: { s: Settings }) {
           </Row>
         </Group>
         <Group title={t("Layout")}>
-          <Row title={t("Interface size")} hint={t("Zooms all of Prism's windows, apart from the system's display scaling")}>
-            <Select
-              label={t("Interface size")}
-              value={s.appearance.uiScale ?? 100}
-              onChange={(v) => save({ appearance: { uiScale: v } })}
-              options={UI_SCALES.map((n) => ({ value: n as number, label: new Intl.NumberFormat(getLocale(), { style: "percent" }).format(n / 100) }))}
-              width={110}
-            />
-          </Row>
-          <Toggle title={t("Compact view")} hint={t("Just the download list, without the sidebar, details pane and tips")} value={s.appearance.compactView} onChange={(v) => save({ appearance: { compactView: v } })} />
+          {!cap.isAndroid && (
+            <>
+              <Row title={t("Interface size")} hint={t("Zooms all of Prism's windows, apart from the system's display scaling")}>
+                <Select
+                  label={t("Interface size")}
+                  value={s.appearance.uiScale ?? 100}
+                  onChange={(v) => save({ appearance: { uiScale: v } })}
+                  options={UI_SCALES.map((n) => ({ value: n as number, label: new Intl.NumberFormat(getLocale(), { style: "percent" }).format(n / 100) }))}
+                  width={110}
+                />
+              </Row>
+              <Toggle title={t("Compact view")} hint={t("Just the download list, without the sidebar, details pane and tips")} value={s.appearance.compactView} onChange={(v) => save({ appearance: { compactView: v } })} />
+            </>
+          )}
           <Toggle title={t("Show categories")} hint={t("In the sidebar, the download windows and the list. To save everything into one folder, also turn off Sort into category folders in Downloads.")} value={s.appearance.showCategories} onChange={(v) => save({ appearance: { showCategories: v } })} />
           <Row title={t("Row density")} hint={t("Compact fits ~45% more rows")}>
             <Segmented
@@ -1056,54 +1108,60 @@ function Appearance({ s }: { s: Settings }) {
               ]}
             />
           </Row>
-          <Row title={t("Details pane")} hint={t("Connections, speed and info under the list")}>
-            <Switch checked={useUi.getState().bottomOpen && !s.appearance.compactView} disabled={s.appearance.compactView} label={t("Details pane")} onChange={(v) => useUi.getState().setBottom({ bottomOpen: v })} />
-          </Row>
+          {!cap.isAndroid && (
+            <Row title={t("Details pane")} hint={t("Connections, speed and info under the list")}>
+              <Switch checked={useUi.getState().bottomOpen && !s.appearance.compactView} disabled={s.appearance.compactView} label={t("Details pane")} onChange={(v) => useUi.getState().setBottom({ bottomOpen: v })} />
+            </Row>
+          )}
         </Group>
       </div>
-      <Group title={t("Toolbar buttons")}>
-        {/* Each with its toolbar icon, to tell which button it is (#224). */}
-        {TOOLBAR_TOOLS.map(([id, label, icon]) => {
-          const hidden = s.appearance.hiddenTools ?? [];
-          return (
-            <Row
-              key={id}
-              title={
-                <span className="inline">
-                  <Icon name={icon} size={16} /> {t(label)}
-                </span>
-              }
-            >
-              <Switch
-                checked={!hidden.includes(id)}
-                label={t(label)}
-                onChange={(v) => save({ appearance: { hiddenTools: v ? hidden.filter((x) => x !== id) : [...hidden, id] } })}
-              />
-            </Row>
-          );
-        })}
-      </Group>
-      <Group title={t("Sidebar sections")}>
-        {SIDEBAR_SECTIONS.map(([id, label, icon]) => {
-          const hidden = s.appearance.hiddenSidebar ?? [];
-          return (
-            <Row
-              key={id}
-              title={
-                <span className="inline">
-                  <Icon name={icon} size={16} /> {t(label)}
-                </span>
-              }
-            >
-              <Switch
-                checked={!hidden.includes(id)}
-                label={t(label)}
-                onChange={(v) => save({ appearance: { hiddenSidebar: v ? hidden.filter((x) => x !== id) : [...hidden, id] } })}
-              />
-            </Row>
-          );
-        })}
-      </Group>
+      {!cap.isAndroid && (
+        <>
+          <Group title={t("Toolbar buttons")}>
+            {/* Each with its toolbar icon, to tell which button it is (#224). */}
+            {TOOLBAR_TOOLS.map(([id, label, icon]) => {
+              const hidden = s.appearance.hiddenTools ?? [];
+              return (
+                <Row
+                  key={id}
+                  title={
+                    <span className="inline">
+                      <Icon name={icon} size={16} /> {t(label)}
+                    </span>
+                  }
+                >
+                  <Switch
+                    checked={!hidden.includes(id)}
+                    label={t(label)}
+                    onChange={(v) => save({ appearance: { hiddenTools: v ? hidden.filter((x) => x !== id) : [...hidden, id] } })}
+                  />
+                </Row>
+              );
+            })}
+          </Group>
+          <Group title={t("Sidebar sections")}>
+            {SIDEBAR_SECTIONS.map(([id, label, icon]) => {
+              const hidden = s.appearance.hiddenSidebar ?? [];
+              return (
+                <Row
+                  key={id}
+                  title={
+                    <span className="inline">
+                      <Icon name={icon} size={16} /> {t(label)}
+                    </span>
+                  }
+                >
+                  <Switch
+                    checked={!hidden.includes(id)}
+                    label={t(label)}
+                    onChange={(v) => save({ appearance: { hiddenSidebar: v ? hidden.filter((x) => x !== id) : [...hidden, id] } })}
+                  />
+                </Row>
+              );
+            })}
+          </Group>
+        </>
+      )}
     </>
   );
 }
@@ -1342,15 +1400,19 @@ function Models({ s }: { s: Settings }) {
         >
           <TextField value={hf.token} onCommit={(v) => save({ huggingFace: { token: v.trim() } })} type="password" label={t("Access token")} placeholder="hf_…" mono />
         </Row>
-        <Row title={t("Models folder")} hint={ctx?.folder}>
-          {hf.folder && (
-            <button type="button" className="btn btn--ghost" onClick={() => save({ huggingFace: { folder: "" } })}>
-              {t("Reset")}
-            </button>
+        <Row title={t("Models folder")} hint={useApp.getState().capabilities.scopedStorage ? t("Downloads/Prism") : ctx?.folder}>
+          {!useApp.getState().capabilities.scopedStorage && (
+            <>
+              {hf.folder && (
+                <button type="button" className="btn btn--ghost" onClick={() => save({ huggingFace: { folder: "" } })}>
+                  {t("Reset")}
+                </button>
+              )}
+              <button type="button" className="btn" onClick={() => void pickFolder(ctx?.folder ?? hf.folder).then((p) => p && save({ huggingFace: { folder: p } }))}>
+                <Icon name="folder-open" size={15} /> {t("Change…")}
+              </button>
+            </>
           )}
-          <button type="button" className="btn" onClick={() => void pickFolder(ctx?.folder ?? hf.folder).then((p) => p && save({ huggingFace: { folder: p } }))}>
-            <Icon name="folder-open" size={15} /> {t("Change…")}
-          </button>
         </Row>
       </Group>
     </>
@@ -1358,11 +1420,13 @@ function Models({ s }: { s: Settings }) {
 }
 
 function Video({ s }: { s: Settings }) {
+  const cap = useApp((st) => st.capabilities);
   const [tools, setTools] = useState<ToolStatus | null>(null);
   const [busy, setBusy] = useState<"" | "ensure" | "update">("");
   useEffect(() => {
+    if (!cap.videoTools) return;
     void api.toolStatus().then(setTools, () => undefined);
-  }, []);
+  }, [cap.videoTools]);
   const run = async (kind: "ensure" | "update") => {
     setBusy(kind);
     const r = kind === "ensure" ? await attempt(api.ensureTools(), t("Could not install the tools")) : await attempt(api.updateYtdlp(), t("Could not update yt-dlp"));
@@ -1382,22 +1446,33 @@ function Video({ s }: { s: Settings }) {
   };
   return (
     <>
-      <Group title={t("Tools")}>
-        {tool("ytDlp", "yt-dlp")}
-        {tool("ffmpeg", "ffmpeg")}
-        {tool("deno", t("Deno (YouTube signatures)"))}
-        <Row title={t("Keep yt-dlp updated automatically")}>
-          <Switch checked={s.video.autoUpdate} label={t("Auto-update yt-dlp")} onChange={(v) => save({ video: { autoUpdate: v } })} />
-        </Row>
-        <div className="srow srow--actions">
-          <button type="button" className="btn" disabled={!!busy} onClick={() => run("ensure")}>
-            {busy === "ensure" ? t("Installing…") : t("Install / repair tools")}
-          </button>
-          <button type="button" className="btn" disabled={!!busy} onClick={() => run("update")}>
-            {busy === "update" ? t("Updating…") : t("Update yt-dlp now")}
-          </button>
+      {!cap.videoTools && (
+        <div className="banner banner--info">
+          <Icon name="info" size={16} />
+          <div>
+            <b>{t("Direct streaming on Android")}</b>
+            <div className="t-small">{t("Desktop video tools (yt-dlp/FFmpeg) are not bundled on Android. Direct video URLs, HLS (.m3u8), and DASH (.mpd) streams download natively.")}</div>
+          </div>
         </div>
-      </Group>
+      )}
+      {cap.videoTools && (
+        <Group title={t("Tools")}>
+          {tool("ytDlp", "yt-dlp")}
+          {tool("ffmpeg", "ffmpeg")}
+          {tool("deno", t("Deno (YouTube signatures)"))}
+          <Row title={t("Keep yt-dlp updated automatically")}>
+            <Switch checked={s.video.autoUpdate} label={t("Auto-update yt-dlp")} onChange={(v) => save({ video: { autoUpdate: v } })} />
+          </Row>
+          <div className="srow srow--actions">
+            <button type="button" className="btn" disabled={!!busy} onClick={() => run("ensure")}>
+              {busy === "ensure" ? t("Installing…") : t("Install / repair tools")}
+            </button>
+            <button type="button" className="btn" disabled={!!busy} onClick={() => run("update")}>
+              {busy === "update" ? t("Updating…") : t("Update yt-dlp now")}
+            </button>
+          </div>
+        </Group>
+      )}
       <Group title={t("Defaults")}>
         <Row title={t("Preferred quality")}>
           <Select
@@ -1428,57 +1503,63 @@ function Video({ s }: { s: Settings }) {
         <Row title={t("Audio format")}>
           <Segmented size="sm" label={t("Audio format")} value={s.video.audioFormat} onChange={(v) => save({ video: { audioFormat: v } })} options={["mp3", "m4a", "opus", "flac"].map((c) => ({ value: c, label: c.toUpperCase() }))} />
         </Row>
-        <Toggle title={t("Embed subtitles")} value={s.video.embedSubtitles} onChange={(v) => save({ video: { embedSubtitles: v } })} />
-        <Toggle title={t("Save subtitles as files")} hint={t("Next to the video, as .srt or .vtt")} value={s.video.writeSubtitles ?? false} onChange={(v) => save({ video: { writeSubtitles: v } })} />
-        {s.video.writeSubtitles && (
-          <Row title={t("Subtitle files")} hint={t("SRT plays in almost every player")}>
-            <Segmented size="sm" label={t("Subtitle files")} value={s.video.subtitleFormat ?? "srt"} onChange={(v) => save({ video: { subtitleFormat: v } })} options={[{ value: "srt", label: "SRT" }, { value: "original", label: t("Original") }]} />
-          </Row>
+        {cap.videoTools && (
+          <>
+            <Toggle title={t("Embed subtitles")} value={s.video.embedSubtitles} onChange={(v) => save({ video: { embedSubtitles: v } })} />
+            <Toggle title={t("Save subtitles as files")} hint={t("Next to the video, as .srt or .vtt")} value={s.video.writeSubtitles ?? false} onChange={(v) => save({ video: { writeSubtitles: v } })} />
+            {s.video.writeSubtitles && (
+              <Row title={t("Subtitle files")} hint={t("SRT plays in almost every player")}>
+                <Segmented size="sm" label={t("Subtitle files")} value={s.video.subtitleFormat ?? "srt"} onChange={(v) => save({ video: { subtitleFormat: v } })} options={[{ value: "srt", label: "SRT" }, { value: "original", label: t("Original") }]} />
+              </Row>
+            )}
+            <Row title={t("Subtitle languages")} hint={t("e.g. en.*, cs, all")}>
+              <TextField value={s.video.subtitleLangs} onCommit={(v) => save({ video: { subtitleLangs: v } })} label={t("Subtitle languages")} mono />
+            </Row>
+            <Toggle title={t("Auto-generated subtitles")} hint={t("When a video has none in these languages")} value={s.video.autoSubtitles ?? false} onChange={(v) => save({ video: { autoSubtitles: v } })} />
+            <Toggle title={t("Embed thumbnail")} value={s.video.embedThumbnail} onChange={(v) => save({ video: { embedThumbnail: v } })} />
+            <Toggle title={t("Embed metadata")} value={s.video.embedMetadata} onChange={(v) => save({ video: { embedMetadata: v } })} />
+            <Toggle title={t("Embed chapters")} value={s.video.embedChapters} onChange={(v) => save({ video: { embedChapters: v } })} />
+            <Row title="SponsorBlock">
+              <Segmented
+                size="sm"
+                label="SponsorBlock"
+                value={s.video.sponsorblock}
+                onChange={(v) => save({ video: { sponsorblock: v } })}
+                options={[
+                  { value: "off", label: t("Off") },
+                  { value: "mark", label: t("Mark chapters") },
+                  { value: "remove", label: t("Remove") },
+                ]}
+              />
+            </Row>
+            <Toggle title={t("Accelerate with Prism’s engine")} hint={t("Multi-connection download of direct formats, then merge with ffmpeg")} value={s.video.accelerate} onChange={(v) => save({ video: { accelerate: v } })} />
+            <Row title={t("Cookies from browser")} hint={t("Lets yt-dlp access age-restricted / member videos. On Windows, Chrome and Edge lock their cookies while open: Firefox works best")}>
+              <Select
+                label={t("Cookies from browser")}
+                value={s.video.cookiesFromBrowser}
+                onChange={(v) => save({ video: { cookiesFromBrowser: v } })}
+                options={["", "chrome", "edge", "firefox", "brave", "opera", "vivaldi"].map((b) => ({ value: b, label: b ? b[0].toUpperCase() + b.slice(1) : t("None") }))}
+                width={140}
+              />
+            </Row>
+          </>
         )}
-        <Row title={t("Subtitle languages")} hint={t("e.g. en.*, cs, all")}>
-          <TextField value={s.video.subtitleLangs} onCommit={(v) => save({ video: { subtitleLangs: v } })} label={t("Subtitle languages")} mono />
-        </Row>
-        <Toggle title={t("Auto-generated subtitles")} hint={t("When a video has none in these languages")} value={s.video.autoSubtitles ?? false} onChange={(v) => save({ video: { autoSubtitles: v } })} />
-        <Toggle title={t("Embed thumbnail")} value={s.video.embedThumbnail} onChange={(v) => save({ video: { embedThumbnail: v } })} />
-        <Toggle title={t("Embed metadata")} value={s.video.embedMetadata} onChange={(v) => save({ video: { embedMetadata: v } })} />
-        <Toggle title={t("Embed chapters")} value={s.video.embedChapters} onChange={(v) => save({ video: { embedChapters: v } })} />
-        <Row title="SponsorBlock">
-          <Segmented
-            size="sm"
-            label="SponsorBlock"
-            value={s.video.sponsorblock}
-            onChange={(v) => save({ video: { sponsorblock: v } })}
-            options={[
-              { value: "off", label: t("Off") },
-              { value: "mark", label: t("Mark chapters") },
-              { value: "remove", label: t("Remove") },
-            ]}
-          />
-        </Row>
-        <Toggle title={t("Accelerate with Prism’s engine")} hint={t("Multi-connection download of direct formats, then merge with ffmpeg")} value={s.video.accelerate} onChange={(v) => save({ video: { accelerate: v } })} />
-        <Row title={t("Cookies from browser")} hint={t("Lets yt-dlp access age-restricted / member videos. On Windows, Chrome and Edge lock their cookies while open: Firefox works best")}>
-          <Select
-            label={t("Cookies from browser")}
-            value={s.video.cookiesFromBrowser}
-            onChange={(v) => save({ video: { cookiesFromBrowser: v } })}
-            options={["", "chrome", "edge", "firefox", "brave", "opera", "vivaldi"].map((b) => ({ value: b, label: b ? b[0].toUpperCase() + b.slice(1) : t("None") }))}
-            width={140}
-          />
-        </Row>
         <Row title={t("File name template")}>
           <TextField value={s.video.fileTemplate} onCommit={(v) => save({ video: { fileTemplate: v } })} label={t("File name template")} mono />
         </Row>
         <Toggle title={t("Number playlist videos")} hint={t("Starts each file name with the video's position in the playlist: 01 - Title")} value={s.video.numberPlaylistVideos} onChange={(v) => save({ video: { numberPlaylistVideos: v } })} />
         <Toggle title={t("Put playlists in their own folder")} hint={t("Named after the playlist, inside the download folder")} value={s.video.playlistFolder ?? false} onChange={(v) => save({ video: { playlistFolder: v } })} />
       </Group>
-      <Group title={t("Custom tool paths")}>
-        <Row title="yt-dlp" hint={t("Empty = managed by Prism")}>
-          <TextField value={s.video.ytdlpPath} onCommit={(v) => save({ video: { ytdlpPath: v } })} label={t("yt-dlp path")} mono placeholder={t("Managed")} />
-        </Row>
-        <Row title="ffmpeg" hint={t("Empty = managed / system")}>
-          <TextField value={s.video.ffmpegPath} onCommit={(v) => save({ video: { ffmpegPath: v } })} label={t("ffmpeg path")} mono placeholder={t("Managed")} />
-        </Row>
-      </Group>
+      {cap.videoTools && (
+        <Group title={t("Custom tool paths")}>
+          <Row title="yt-dlp" hint={t("Empty = managed by Prism")}>
+            <TextField value={s.video.ytdlpPath} onCommit={(v) => save({ video: { ytdlpPath: v } })} label={t("yt-dlp path")} mono placeholder={t("Managed")} />
+          </Row>
+          <Row title="ffmpeg" hint={t("Empty = managed / system")}>
+            <TextField value={s.video.ffmpegPath} onCommit={(v) => save({ video: { ffmpegPath: v } })} label={t("ffmpeg path")} mono placeholder={t("Managed")} />
+          </Row>
+        </Group>
+      )}
     </>
   );
 }
@@ -1536,9 +1617,11 @@ function Advanced({ s }: { s: Settings }) {
       <Group title={t("Backup")}>
         <Row title={t("Download list")} hint={t("All downloads with their state, as JSON")}>
           <div className="inline">
-            <button type="button" className="btn btn--sm" onClick={() => exp("list")}>
-              <Icon name="export" size={14} /> {t("Export…")}
-            </button>
+            {!useApp.getState().capabilities.scopedStorage && (
+              <button type="button" className="btn btn--sm" onClick={() => exp("list")}>
+                <Icon name="export" size={14} /> {t("Export…")}
+              </button>
+            )}
             <button type="button" className="btn btn--sm" onClick={() => imp("list")}>
               <Icon name="import" size={14} /> {t("Import…")}
             </button>
@@ -1546,9 +1629,11 @@ function Advanced({ s }: { s: Settings }) {
         </Row>
         <Row title={t("Settings")}>
           <div className="inline">
-            <button type="button" className="btn btn--sm" onClick={() => exp("settings")}>
-              <Icon name="export" size={14} /> {t("Export…")}
-            </button>
+            {!useApp.getState().capabilities.scopedStorage && (
+              <button type="button" className="btn btn--sm" onClick={() => exp("settings")}>
+                <Icon name="export" size={14} /> {t("Export…")}
+              </button>
+            )}
             <button type="button" className="btn btn--sm" onClick={() => imp("settings")}>
               <Icon name="import" size={14} /> {t("Import…")}
             </button>
@@ -1568,16 +1653,20 @@ function Advanced({ s }: { s: Settings }) {
         <Toggle title={t("Respect robots.txt")} value={s.grabber.respectRobots} onChange={(v) => save({ grabber: { respectRobots: v } })} />
       </Group>
       <Group title={t("Troubleshooting")}>
-        <Row title={t("Data folder")} hint={dataDir}>
-          <button type="button" className="btn btn--sm" onClick={() => void attempt(api.openPath(dataDir))}>
-            <Icon name="folder-open" size={14} /> {t("Open")}
-          </button>
-        </Row>
-        <Row title={t("Diagnostics")} hint={t("Logs, settings (passwords removed) and integration status in one zip")}>
-          <button type="button" className="btn btn--sm" onClick={() => exp("diagnostics")}>
-            <Icon name="export" size={14} /> {t("Export…")}
-          </button>
-        </Row>
+        {!useApp.getState().capabilities.scopedStorage && (
+          <>
+            <Row title={t("Data folder")} hint={dataDir}>
+              <button type="button" className="btn btn--sm" onClick={() => void attempt(api.openPath(dataDir))}>
+                <Icon name="folder-open" size={14} /> {t("Open")}
+              </button>
+            </Row>
+            <Row title={t("Diagnostics")} hint={t("Logs, settings (passwords removed) and integration status in one zip")}>
+              <button type="button" className="btn btn--sm" onClick={() => exp("diagnostics")}>
+                <Icon name="export" size={14} /> {t("Export…")}
+              </button>
+            </Row>
+          </>
+        )}
         <Row title={t("Run the welcome guide again")}>
           <button type="button" className="btn btn--sm" onClick={() => save({ onboardingDone: false })}>
             {t("Start")}
@@ -1691,15 +1780,18 @@ function Shortcuts() {
 
 function About() {
   const version = useApp((st) => st.version);
+  const inAppUpdater = useApp((st) => st.capabilities.inAppUpdater);
   return (
     <div className="about">
       <BrandTile size={72} />
       <h2>Prism</h2>
       <p className="text-secondary">{t("Version {version}", { version })}</p>
       <div className="inline" style={{ justifyContent: "center" }}>
-        <button type="button" className="btn" onClick={() => void checkForUpdates(true)}>
-          <Icon name="refresh-url" size={15} /> {t("Check for updates")}
-        </button>
+        {inAppUpdater && (
+          <button type="button" className="btn" onClick={() => void checkForUpdates(true)}>
+            <Icon name="refresh-url" size={15} /> {t("Check for updates")}
+          </button>
+        )}
         <button type="button" className="btn btn--ghost" onClick={() => useUi.getState().openSheet({ kind: "whatsnew" })}>
           <Icon name="star" size={15} /> {t("What's new")}
         </button>

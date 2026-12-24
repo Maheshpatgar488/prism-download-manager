@@ -12,43 +12,47 @@ import { pickFolder } from "../lib/win";
 import { BrowserConnect, useExtensionStatus } from "./BrowserConnect";
 import { keyLabel } from "../lib/platform";
 
-const STEPS = ["Welcome", "Browser", "Preferences", "Done"];
+const ALL_STEPS = ["Welcome", "Browser", "Preferences", "Done"] as const;
 
 /** First-run guide (settings.onboardingDone === false). */
 export function Onboarding() {
   const done = useApp((s) => s.settings?.onboardingDone ?? true);
+  const browserIpc = useApp((s) => s.capabilities.browserIpc);
+  const steps = browserIpc ? ALL_STEPS : (["Welcome", "Preferences", "Done"] as const);
   const [step, setStep] = useState(0);
+  const current = steps[Math.min(step, steps.length - 1)];
+  const lastIndex = steps.length - 1;
   const finish = () => void patchSettings({ onboardingDone: true });
   return (
     <Modal open={!done} onClose={finish} width={720} height={660} variant="sheet" className="onboard">
       <div className="onboard__steps" aria-hidden="true">
-        {STEPS.map((s, i) => (
+        {steps.map((s, i) => (
           <span key={s} className={i <= step ? "on" : undefined} />
         ))}
       </div>
       <div className="onboard__body">
         <AnimatePresence mode="wait" initial={false}>
-          <motion.div key={step} className="onboard__page" initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -16 }} transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}>
-            {step === 0 && <Welcome />}
-            {step === 1 && <Browser />}
-            {step === 2 && <Preferences />}
-            {step === 3 && <Ready />}
+          <motion.div key={current} className="onboard__page" initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -16 }} transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}>
+            {current === "Welcome" && <Welcome />}
+            {current === "Browser" && <Browser />}
+            {current === "Preferences" && <Preferences />}
+            {current === "Done" && <Ready />}
           </motion.div>
         </AnimatePresence>
       </div>
       <footer className="dialog__footer">
-        {step > 0 && step < 3 && (
+        {step > 0 && step < lastIndex && (
           <button type="button" className="btn btn--ghost" onClick={() => setStep(step - 1)}>
             {t("Back")}
           </button>
         )}
         <span className="spacer" />
-        {step < 3 && (
+        {step < lastIndex && (
           <button type="button" className="btn btn--ghost" onClick={finish}>
             {t("Skip")}
           </button>
         )}
-        {step < 3 ? (
+        {step < lastIndex ? (
           <button type="button" className="btn btn--primary" onClick={() => setStep(step + 1)} data-autofocus>
             {step === 0 ? t("Get started") : t("Continue")}
           </button>
@@ -91,6 +95,7 @@ function Browser() {
 
 function Preferences() {
   const s = useApp((st) => st.settings);
+  const scopedStorage = useApp((st) => st.capabilities.scopedStorage);
   if (!s) return null;
   return (
     <>
@@ -100,14 +105,16 @@ function Preferences() {
           <Icon name="folder" size={18} />
           <div className="srow__txt">
             <div className="srow__t1">{t("Download folder")}</div>
-            <div className="srow__t2 t-mono">{s.downloads.defaultDir}</div>
+            <div className="srow__t2 t-mono">{scopedStorage ? t("Downloads/Prism") : s.downloads.defaultDir}</div>
           </div>
-          <button type="button" className="btn btn--sm" onClick={async () => {
-              const p = await pickFolder(s.downloads.defaultDir);
-              if (p) await patchSettings({ downloads: { defaultDir: p } });
-            }}>
-            {t("Change…")}
-          </button>
+          {!scopedStorage && (
+            <button type="button" className="btn btn--sm" onClick={async () => {
+                const p = await pickFolder(s.downloads.defaultDir);
+                if (p) await patchSettings({ downloads: { defaultDir: p } });
+              }}>
+              {t("Change…")}
+            </button>
+          )}
         </div>
       </div>
       <div className="themes themes--onboard">
@@ -141,6 +148,7 @@ function Preferences() {
 }
 
 function Ready() {
+  const isAndroid = useApp((s) => s.capabilities.isAndroid);
   return (
     <div className="onboard__hero">
       <span className="burst">
@@ -150,13 +158,15 @@ function Ready() {
       </span>
       <h1>{t("You’re all set")}</h1>
       <p>
-        {tr("Press {keys} to add a link, drop links anywhere on the window, or just download from your browser.", {
-          keys: (
-            <>
-              <span className="kbd">{keyLabel("Ctrl")}</span> <span className="kbd">N</span>
-            </>
-          ),
-        })}
+        {isAndroid
+          ? t("Tap + to paste links, open magnets or .torrent files, or share links from other apps straight into Prism.")
+          : tr("Press {keys} to add a link, drop links anywhere on the window, or just download from your browser.", {
+              keys: (
+                <>
+                  <span className="kbd">{keyLabel("Ctrl")}</span> <span className="kbd">N</span>
+                </>
+              ),
+            })}
       </p>
       <GuideOffer />
       <StarCard />

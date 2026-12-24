@@ -159,7 +159,7 @@ export function GuideSheet({ onClose }: { onClose: () => void }) {
         return;
       }
       const auto = (changes.general as Record<string, unknown> | undefined)?.launchAtStartup;
-      if (typeof auto === "boolean") await attempt(api.setAutostart(auto), t("Could not change autostart"));
+      if (typeof auto === "boolean" && useApp.getState().capabilities.autostart) await attempt(api.setAutostart(auto), t("Could not change autostart"));
     }
     if (draft.details !== before.details) useUi.getState().setBottom({ bottomOpen: draft.details });
     saved.current = true;
@@ -509,13 +509,17 @@ function Layout({ draft, set, setDetails }: { draft: Draft; set: (p: Patch) => v
                 ]}
               />
             </Row>
-            <Toggle title={t("Compact view")} hint={t("Just the download list, without the sidebar, details pane and tips")} value={a.compactView} onChange={(v) => set({ appearance: { compactView: v } })} />
-            {!a.compactView && <Toggle title={t("Details pane")} value={draft.details} onChange={setDetails} />}
+            {!useApp.getState().capabilities.isAndroid && (
+              <>
+                <Toggle title={t("Compact view")} hint={t("Just the download list, without the sidebar, details pane and tips")} value={a.compactView} onChange={(v) => set({ appearance: { compactView: v } })} />
+                {!a.compactView && <Toggle title={t("Details pane")} value={draft.details} onChange={setDetails} />}
+              </>
+            )}
             <Toggle title={t("Show categories")} value={a.showCategories} onChange={(v) => set({ appearance: { showCategories: v } })} />
           </Card>
         </div>
       </div>
-      {!a.compactView && (
+      {!useApp.getState().capabilities.isAndroid && !a.compactView && (
         <Card title={t("Sidebar sections")}>
           <div className="gchips">
             {SIDEBAR_SECTIONS.map(([sid, label, icon]) => {
@@ -529,18 +533,20 @@ function Layout({ draft, set, setDetails }: { draft: Draft; set: (p: Patch) => v
           </div>
         </Card>
       )}
-      <Card title={t("Toolbar buttons")}>
-        <div className="gchips">
-          {TOOLBAR_TOOLS.map(([tid, label, icon]) => {
-            const on = !hiddenTools.includes(tid);
-            return (
-              <button key={tid} type="button" className={`gchip${on ? " on" : ""}`} aria-pressed={on} onClick={() => set({ appearance: { hiddenTools: on ? [...hiddenTools, tid] : hiddenTools.filter((x) => x !== tid) } })}>
-                <Icon name={icon} size={14} /> {t(label)}
-              </button>
-            );
-          })}
-        </div>
-      </Card>
+      {!useApp.getState().capabilities.isAndroid && (
+        <Card title={t("Toolbar buttons")}>
+          <div className="gchips">
+            {TOOLBAR_TOOLS.map(([tid, label, icon]) => {
+              const on = !hiddenTools.includes(tid);
+              return (
+                <button key={tid} type="button" className={`gchip${on ? " on" : ""}`} aria-pressed={on} onClick={() => set({ appearance: { hiddenTools: on ? [...hiddenTools, tid] : hiddenTools.filter((x) => x !== tid) } })}>
+                  <Icon name={icon} size={14} /> {t(label)}
+                </button>
+              );
+            })}
+          </div>
+        </Card>
+      )}
     </>
   );
 }
@@ -549,15 +555,18 @@ const CONNECTIONS = [4, 8, 16, 32] as const;
 
 function Downloads({ draft, set }: { draft: Draft; set: (p: Patch) => void }) {
   const d = draft.s.downloads;
+  const scopedStorage = useApp((s) => s.capabilities.scopedStorage);
   const conn = CONNECTIONS.includes(d.defaultConnections as (typeof CONNECTIONS)[number]) ? String(d.defaultConnections) : "other";
   return (
     <>
       <Head title={t("Downloads")} text={t("Where files go and how Prism fetches them.")} />
       <Card>
-        <Row title={t("Default folder")} hint={d.defaultDir}>
-          <button type="button" className="btn" onClick={() => void pickFolder(d.defaultDir).then((p) => p && set({ downloads: { defaultDir: p } }))}>
-            <Icon name="folder-open" size={15} /> {t("Change…")}
-          </button>
+        <Row title={t("Default folder")} hint={scopedStorage ? t("Downloads/Prism") : d.defaultDir}>
+          {!scopedStorage && (
+            <button type="button" className="btn" onClick={() => void pickFolder(d.defaultDir).then((p) => p && set({ downloads: { defaultDir: p } }))}>
+              <Icon name="folder-open" size={15} /> {t("Change…")}
+            </button>
+          )}
         </Row>
         <Toggle title={t("Sort into category folders")} hint={t("Video → Downloads\\Video, Programs → Downloads\\Programs …")} value={d.useCategoryFolders} onChange={(v) => set({ downloads: { useCategoryFolders: v } })} />
         <Row title={t("When the file already exists")}>
@@ -618,6 +627,7 @@ function Downloads({ draft, set }: { draft: Draft; set: (p: Patch) => void }) {
 function Windows({ draft, set }: { draft: Draft; set: (p: Patch) => void }) {
   const g = draft.s.general;
   const mac = IS_MAC;
+  const cap = useApp((s) => s.capabilities);
   return (
     <>
       <Head title={t("Windows & sounds")} text={t("What pops up while you download, and how Prism starts.")} />
@@ -626,19 +636,23 @@ function Windows({ draft, set }: { draft: Draft; set: (p: Patch) => void }) {
         {g.showCaptureDialog && (
           <Toggle title={t("Skip it for files with a category")} hint={t("Videos, music, documents… start right away in their category's folder; other files still ask")} value={g.skipDialogForCategorized} onChange={(v) => set({ general: { skipDialogForCategorized: v } })} />
         )}
-        <Toggle title={t("Open a progress window for new downloads")} value={g.showProgressWindow} onChange={(v) => set({ general: { showProgressWindow: v } })} />
+        {!cap.isAndroid && <Toggle title={t("Open a progress window for new downloads")} value={g.showProgressWindow} onChange={(v) => set({ general: { showProgressWindow: v } })} />}
         <Toggle title={t("Show the completion dialog")} value={g.showCompletionDialog} onChange={(v) => set({ general: { showCompletionDialog: v } })} />
         <Toggle title={t("Play a sound when a download finishes")} value={draft.s.sounds.enabled && draft.s.sounds.onComplete} onChange={(v) => set({ sounds: v ? { enabled: true, onComplete: true } : { onComplete: false } })} />
       </Card>
       <Card>
-        <Toggle title={t("Launch at startup")} hint={mac ? t("Opens at login and waits in the menu bar") : t("Start with Windows, minimized to the tray")} value={g.launchAtStartup} onChange={(v) => set({ general: { launchAtStartup: v } })} />
-        <Toggle
-          title={mac ? t("Close button keeps Prism in the menu bar") : t("Close button hides to the tray")}
-          hint={mac ? t("Downloads keep running; quit from the menu bar icon") : t("Downloads keep running; quit from the tray menu")}
-          value={g.closeToTray}
-          onChange={(v) => set({ general: { closeToTray: v } })}
-        />
-        <Toggle title={t("Watch the clipboard for links")} value={draft.s.clipboard.monitor} onChange={(v) => set({ clipboard: { monitor: v } })} />
+        {cap.autostart && !cap.isAndroid && (
+          <>
+            <Toggle title={t("Launch at startup")} hint={mac ? t("Opens at login and waits in the menu bar") : t("Start with Windows, minimized to the tray")} value={g.launchAtStartup} onChange={(v) => set({ general: { launchAtStartup: v } })} />
+            <Toggle
+              title={mac ? t("Close button keeps Prism in the menu bar") : t("Close button hides to the tray")}
+              hint={mac ? t("Downloads keep running; quit from the menu bar icon") : t("Downloads keep running; quit from the tray menu")}
+              value={g.closeToTray}
+              onChange={(v) => set({ general: { closeToTray: v } })}
+            />
+          </>
+        )}
+        {cap.clipboardMonitor && <Toggle title={t("Watch the clipboard for links")} value={draft.s.clipboard.monitor} onChange={(v) => set({ clipboard: { monitor: v } })} />}
         <Toggle
           title={t("Show announcements")}
           hint={t("Now and then, news from Prism's authors, like a new community or a survey. Prism downloads one small file from GitHub for them and sends nothing about you.")}

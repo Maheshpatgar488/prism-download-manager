@@ -1,8 +1,10 @@
 // User-level actions shared by the toolbar, context menu, keyboard shortcuts and dialogs.
 
-import { api } from "./api";
+import { api, inTauri } from "./api";
 import { extractProblem } from "./archive";
 import { t } from "./i18n";
+import { useMobileNav } from "./mobileNav";
+import { IS_ANDROID, isMobileViewport } from "./platform";
 import { canPause, canResume, isTorrentLink } from "./present";
 import { hexEncode } from "./route";
 import { useApp } from "./store";
@@ -11,6 +13,7 @@ import { attempt, toast, useUi } from "./ui";
 import { copyText, pickFolder } from "./win";
 
 const items = (ids: string[]) => ids.map((id) => useApp.getState().items[id]).filter(Boolean);
+const useSingleWebview = () => IS_ANDROID || useApp.getState().capabilities.isAndroid || (!inTauri && isMobileViewport());
 
 export const actions = {
   resume: (ids: string[]) => {
@@ -61,6 +64,7 @@ export const actions = {
   },
 
   open: (id: string) => void attempt(api.openItem(id), t("Could not open the file")),
+  share: (id: string) => void attempt(api.shareItem(id), t("Could not share the file")),
   reveal: (id: string) => void attempt(api.revealItem(id), t("Could not open the folder")),
   /** "Extract here" (#339): into a folder beside the archive; a password asked for when none
    * of the saved ones fits. The row shows "Extracting…" meanwhile. */
@@ -76,7 +80,13 @@ export const actions = {
     else if (out.reason !== "needsPassword") toast(extractProblem(out.reason, out.detail), { kind: out.reason === "busy" ? "info" : "error" });
     return false;
   },
-  details: (id: string) => void attempt(api.openDetails(id), t("Could not open details")),
+  details: (id: string) => {
+    if (!inTauri && useSingleWebview()) {
+      useMobileNav.getState().pushRoute({ name: "details", id });
+      return;
+    }
+    void attempt(api.openDetails(id), t("Could not open details"));
+  },
   /** "Download again": each selected download starts over from the beginning. */
   redownload: (ids: string[]) => {
     for (const id of ids) void attempt(api.redownload(id), t("Could not restart the download"));
@@ -111,12 +121,22 @@ export const actions = {
 
   addUrl: async (url: string) => {
     if (isTorrentLink(url)) {
+      if (!inTauri && useSingleWebview()) {
+        useMobileNav.getState().pushRoute({ name: "torrent", source: url.trim() });
+        return true;
+      }
       await attempt(api.openWindow("torrent", hexEncode(url.trim())), t("Could not open the torrent"));
       return true;
     }
     return (await attempt(api.addUrl({ url }), t("Could not add the address"))) !== undefined;
   },
-  openAddUrl: () => void attempt(api.openWindow("addurl"), t("Could not open Add URL")),
+  openAddUrl: () => {
+    if (!inTauri && useSingleWebview()) {
+      useMobileNav.getState().pushRoute({ name: "addurl" });
+      return;
+    }
+    void attempt(api.openWindow("addurl"), t("Could not open Add URL"));
+  },
   toggleLimiter: async () => {
     const on = await attempt(api.toggleSpeedLimiter(), t("Could not toggle the speed limiter"));
     if (on !== undefined) toast(on ? t("Speed limiter on") : t("Speed limiter off"), { ms: 1800 });

@@ -6,14 +6,15 @@ import type { ArchiveNote, DownloadItem } from "./types";
 /** ZIP, 7z, RAR (a part of a split one too), tar and tar packed with gzip, xz, bzip2 or zstd:
  * what `prism_core::archive::detect` extracts. */
 const ARCHIVE = /\.(zip|7z|rar|tar|tgz|txz|tbz2?|tzst|tar\.(gz|xz|bz2|zst|zstd))$|\.(7z|zip)\.\d{3,}$|\.r\d\d$/i;
+const ARCHIVE_NO_RAR = /\.(zip|7z|tar|tgz|txz|tbz2?|tzst|tar\.(gz|xz|bz2|zst|zstd))$|\.(7z|zip)\.\d{3,}$/i;
 
-export function isArchiveName(name: string): boolean {
-  return ARCHIVE.test(name);
+export function isArchiveName(name: string, rarSupport = true): boolean {
+  return (rarSupport ? ARCHIVE : ARCHIVE_NO_RAR).test(name);
 }
 
 /** A finished archive "Extract" works on (not a video, which can be named anything). */
-export function isExtractable(item: DownloadItem | undefined): item is DownloadItem {
-  return !!item && item.status === "completed" && !["video", "hls", "dash"].includes(item.kind) && isArchiveName(item.fileName);
+export function isExtractable(item: DownloadItem | undefined, rarSupport = true): item is DownloadItem {
+  return !!item && item.status === "completed" && !["video", "hls", "dash"].includes(item.kind) && isArchiveName(item.fileName, rarSupport);
 }
 
 /** What became of the download's archive, if it was extracted or tried. */

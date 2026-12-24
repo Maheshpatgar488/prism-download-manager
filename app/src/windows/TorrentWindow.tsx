@@ -196,26 +196,30 @@ export default function TorrentWindow({ source, itemId }: { source?: string; ite
                     icon="folder"
                     label={t("Save folder")}
                   />
-                  <button
-                    type="button"
-                    className="btn"
-                    onClick={async () => {
-                      const p = await pickFolder(dir);
-                      if (p) {
-                        dirTouched.current = true;
-                        setDir(p);
-                      }
-                    }}
-                  >
-                    {t("Browse…")}
-                  </button>
-                  <RecentDirs
-                    current={dir}
-                    onPick={(d) => {
-                      dirTouched.current = true;
-                      setDir(d);
-                    }}
-                  />
+                  {!useApp.getState().capabilities.scopedStorage && (
+                    <>
+                      <button
+                        type="button"
+                        className="btn"
+                        onClick={async () => {
+                          const p = await pickFolder(dir);
+                          if (p) {
+                            dirTouched.current = true;
+                            setDir(p);
+                          }
+                        }}
+                      >
+                        {t("Browse…")}
+                      </button>
+                      <RecentDirs
+                        current={dir}
+                        onPick={(d) => {
+                          dirTouched.current = true;
+                          setDir(d);
+                        }}
+                      />
+                    </>
+                  )}
                 </div>
               </div>
               {showCats && (

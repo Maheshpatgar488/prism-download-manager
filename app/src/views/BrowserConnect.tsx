@@ -422,9 +422,10 @@ export function ConnectBanner({ onOpen }: { onOpen: () => void }) {
       return null;
     }
   });
+  const browserIpc = useApp((st) => st.capabilities.browserIpc);
   const onboarded = useApp((st) => st.settings?.onboardingDone ?? true);
   const outdated = !!outdatedKey && outdatedDismissed !== outdatedKey;
-  const show = outdated || (onboarded && !!status && !status.lastSeen && !dismissed);
+  const show = browserIpc && (outdated || (onboarded && !!status && !status.lastSeen && !dismissed));
   const dismiss = () => {
     if (outdated) {
       setOutdatedDismissed(outdatedKey);

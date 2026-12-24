@@ -12,6 +12,7 @@ use prism_core::settings::Settings;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use tauri::{AppHandle, Manager, State};
+#[cfg(not(target_os = "android"))]
 use tauri_plugin_opener::OpenerExt;
 
 pub(crate) type CmdResult<T> = Result<T, String>;
@@ -39,7 +40,10 @@ pub async fn update_settings(
 #[tauri::command]
 pub async fn toggle_speed_limiter(core: State<'_, Core>, app: AppHandle) -> CmdResult<bool> {
     let on = core.toggle_speed_limiter().map_err(err)?;
+    #[cfg(not(target_os = "android"))]
     crate::tray::refresh(&app);
+    #[cfg(target_os = "android")]
+    let _ = app;
     Ok(on)
 }
 
@@ -407,8 +411,15 @@ pub fn media_plan(
 #[tauri::command]
 pub async fn media_start(
     core: State<'_, Core>,
+    app: AppHandle,
     request: prism_core::media::MediaRequest,
 ) -> CmdResult<Vec<prism_core::media::MediaJob>> {
+    #[cfg(target_os = "android")]
+    if let prism_core::media::MediaRequest::Zip { paths } = &request {
+        crate::android::materialize_paths(&app, None, paths).await?;
+    }
+    #[cfg(not(target_os = "android"))]
+    let _ = app;
     core.media_start(request).map_err(err)
 }
 
@@ -436,27 +447,41 @@ pub async fn open_tools(app: AppHandle, request: serde_json::Value) -> CmdResult
 /// Open a file (a Tools result). A file that's gone is an error, not a new folder.
 #[tauri::command]
 pub async fn open_file(app: AppHandle, path: PathBuf) -> CmdResult<()> {
-    if !path.is_file() {
-        return Err("The file isn’t there any more".into());
+    #[cfg(target_os = "android")]
+    {
+        return crate::android::open_target(&app, None, &path).await;
     }
-    app.opener()
-        .open_path(path.to_string_lossy(), None::<&str>)
-        .map_err(err)
+    #[cfg(not(target_os = "android"))]
+    {
+        if !path.is_file() {
+            return Err("The file isn’t there any more".into());
+        }
+        app.opener()
+            .open_path(path.to_string_lossy(), None::<&str>)
+            .map_err(err)
+    }
 }
 
 /// Show a file in its folder (or the folder, if the file is gone).
 #[tauri::command]
 pub async fn reveal_path(app: AppHandle, path: PathBuf) -> CmdResult<()> {
-    if path.exists() {
-        return app.opener().reveal_item_in_dir(&path).map_err(err);
+    #[cfg(target_os = "android")]
+    {
+        return crate::android::reveal_target(&app, None, &path).await;
     }
-    let dir = path
-        .parent()
-        .filter(|d| d.is_dir())
-        .ok_or("The folder isn’t there any more")?;
-    app.opener()
-        .open_path(dir.to_string_lossy(), None::<&str>)
-        .map_err(err)
+    #[cfg(not(target_os = "android"))]
+    {
+        if path.exists() {
+            return app.opener().reveal_item_in_dir(&path).map_err(err);
+        }
+        let dir = path
+            .parent()
+            .filter(|d| d.is_dir())
+            .ok_or("The folder isn’t there any more")?;
+        app.opener()
+            .open_path(dir.to_string_lossy(), None::<&str>)
+            .map_err(err)
+    }
 }
 
 // ----- item control -----------------------------------------------------------------------
@@ -488,10 +513,19 @@ pub async fn resume_all(core: State<'_, Core>) -> CmdResult<()> {
 #[tauri::command]
 pub async fn delete_items(
     core: State<'_, Core>,
+    app: AppHandle,
     ids: Vec<String>,
     delete_files: bool,
     permanent: bool,
 ) -> CmdResult<()> {
+    #[cfg(target_os = "android")]
+    if delete_files {
+        for id in &ids {
+            crate::android::delete_exported(&app, id).await;
+        }
+    }
+    #[cfg(not(target_os = "android"))]
+    let _ = app;
     core.delete_items(&ids, delete_files, permanent)
         .await
         .map_err(err)
@@ -535,9 +569,26 @@ pub async fn item_details(core: State<'_, Core>, id: String) -> CmdResult<Option
 #[tauri::command]
 pub async fn open_item(core: State<'_, Core>, app: AppHandle, id: String) -> CmdResult<()> {
     let item = core.item(&id).ok_or("unknown item")?;
+    #[cfg(target_os = "android")]
+    {
+        return crate::android::open_target(&app, Some(&id), &item.path()).await;
+    }
+    #[cfg(not(target_os = "android"))]
     app.opener()
         .open_path(item.path().to_string_lossy(), None::<&str>)
         .map_err(err)
+}
+
+/// Share a finished item (Android system share sheet; desktop falls back to reveal).
+#[tauri::command]
+pub async fn share_item(core: State<'_, Core>, app: AppHandle, id: String) -> CmdResult<()> {
+    let item = core.item(&id).ok_or("unknown item")?;
+    #[cfg(target_os = "android")]
+    {
+        return crate::android::share_target(&app, Some(&id), &item.path()).await;
+    }
+    #[cfg(not(target_os = "android"))]
+    reveal_item(core, app, id).await
 }
 
 /// "Extract" (the Download complete window, the list's "Extract here", "Enter password", #56,
@@ -554,10 +605,42 @@ pub async fn extract_item(
     open: Option<bool>,
 ) -> CmdResult<prism_core::manager::ExtractOutcome> {
     let core = core.inner().clone();
+    #[cfg(target_os = "android")]
+    if let Some(item) = core.item(&id) {
+        crate::android::materialize_paths(&app, Some(&id), &[item.path()]).await?;
+    }
     let out = core
         .extract_item(&id, password, remember.unwrap_or(false))
         .await
         .map_err(|e| format!("{e:#}"))?;
+    #[cfg(target_os = "android")]
+    {
+        let _ = open;
+        if let Some(dir) = &out.folder {
+            let mut entries = Vec::new();
+            if let Ok(rd) = std::fs::read_dir(dir) {
+                for entry in rd.flatten() {
+                    let p = entry.path();
+                    if p.is_file() {
+                        entries.push(p);
+                    }
+                }
+            }
+            for p in entries {
+                if let Some(name) = p.file_name().map(|n| n.to_string_lossy().into_owned()) {
+                    let synthetic = DownloadItem {
+                        id: format!("extract-{id}-{name}"),
+                        file_name: name,
+                        save_dir: dir.clone(),
+                        category: "other".into(),
+                        ..Default::default()
+                    };
+                    crate::android::export_completed(&app, &synthetic, false).await;
+                }
+            }
+        }
+    }
+    #[cfg(not(target_os = "android"))]
     if open.unwrap_or(true)
         && let Some(dir) = &out.folder
     {
@@ -571,14 +654,21 @@ pub async fn extract_item(
 #[tauri::command]
 pub async fn reveal_item(core: State<'_, Core>, app: AppHandle, id: String) -> CmdResult<()> {
     let item = core.item(&id).ok_or("unknown item")?;
-    let path = item.path();
-    if path.exists() {
-        app.opener().reveal_item_in_dir(&path).map_err(err)
-    } else {
-        std::fs::create_dir_all(&item.save_dir).ok();
-        app.opener()
-            .open_path(item.save_dir.to_string_lossy(), None::<&str>)
-            .map_err(err)
+    #[cfg(target_os = "android")]
+    {
+        return crate::android::reveal_target(&app, Some(&id), &item.path()).await;
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let path = item.path();
+        if path.exists() {
+            app.opener().reveal_item_in_dir(&path).map_err(err)
+        } else {
+            std::fs::create_dir_all(&item.save_dir).ok();
+            app.opener()
+                .open_path(item.save_dir.to_string_lossy(), None::<&str>)
+                .map_err(err)
+        }
     }
 }
 
@@ -721,12 +811,22 @@ async fn start_native_drag(
 
 #[tauri::command]
 pub async fn open_path(app: AppHandle, path: PathBuf) -> CmdResult<()> {
-    if !path.exists() {
-        std::fs::create_dir_all(&path).map_err(err)?;
+    #[cfg(target_os = "android")]
+    {
+        if path.is_file() {
+            return crate::android::open_target(&app, None, &path).await;
+        }
+        return crate::android::reveal_target(&app, None, &path).await;
     }
-    app.opener()
-        .open_path(path.to_string_lossy(), None::<&str>)
-        .map_err(err)
+    #[cfg(not(target_os = "android"))]
+    {
+        if !path.exists() {
+            std::fs::create_dir_all(&path).map_err(err)?;
+        }
+        app.opener()
+            .open_path(path.to_string_lossy(), None::<&str>)
+            .map_err(err)
+    }
 }
 
 // ----- queues & categories ----------------------------------------------------------------
@@ -915,16 +1015,33 @@ pub async fn update_ytdlp(core: State<'_, Core>) -> CmdResult<serde_json::Value>
 
 #[tauri::command]
 pub async fn integration_status(core: State<'_, Core>) -> CmdResult<serde_json::Value> {
-    Ok(with_extension_state(crate::integration::status(), &core))
+    #[cfg(not(target_os = "android"))]
+    {
+        Ok(with_extension_state(crate::integration::status(), &core))
+    }
+    #[cfg(target_os = "android")]
+    {
+        let _ = core;
+        Ok(serde_json::json!({ "supported": false }))
+    }
 }
 
 #[tauri::command]
 pub async fn repair_integration(core: State<'_, Core>) -> CmdResult<serde_json::Value> {
-    crate::integration::register()
-        .map(|s| with_extension_state(s, &core))
-        .map_err(err)
+    #[cfg(not(target_os = "android"))]
+    {
+        crate::integration::register()
+            .map(|s| with_extension_state(s, &core))
+            .map_err(err)
+    }
+    #[cfg(target_os = "android")]
+    {
+        let _ = core;
+        Err("Browser extension integration is unavailable on Android".into())
+    }
 }
 
+#[cfg(not(target_os = "android"))]
 fn with_extension_state(mut status: serde_json::Value, core: &Core) -> serde_json::Value {
     let seen = core.extension_last_seen();
     status["lastSeen"] = serde_json::json!(seen);
@@ -941,17 +1058,41 @@ fn with_extension_state(mut status: serde_json::Value, core: &Core) -> serde_jso
 
 #[tauri::command]
 pub async fn extension_dir(app: AppHandle) -> CmdResult<Option<PathBuf>> {
-    Ok(crate::integration::extension_dir(&app))
+    #[cfg(not(target_os = "android"))]
+    {
+        Ok(crate::integration::extension_dir(&app))
+    }
+    #[cfg(target_os = "android")]
+    {
+        let _ = app;
+        Ok(None)
+    }
 }
 
 #[tauri::command]
 pub async fn extension_folder(app: AppHandle, firefox: bool) -> CmdResult<Option<PathBuf>> {
-    Ok(crate::integration::extension_folder(&app, firefox))
+    #[cfg(not(target_os = "android"))]
+    {
+        Ok(crate::integration::extension_folder(&app, firefox))
+    }
+    #[cfg(target_os = "android")]
+    {
+        let _ = (app, firefox);
+        Ok(None)
+    }
 }
 
 #[tauri::command]
 pub async fn open_browser(browser: String) -> CmdResult<()> {
-    crate::integration::open_browser(&browser)
+    #[cfg(not(target_os = "android"))]
+    {
+        crate::integration::open_browser(&browser)
+    }
+    #[cfg(target_os = "android")]
+    {
+        let _ = browser;
+        Err("Browser extension integration is unavailable on Android".into())
+    }
 }
 
 /// Opens Prism's Chrome Web Store page in `browser`, or in the default browser when that one
@@ -1007,12 +1148,20 @@ pub async fn play_sound(
 
 #[tauri::command]
 pub async fn open_extension_store(app: AppHandle, browser: String) -> CmdResult<()> {
-    if crate::integration::open_extension_store(&browser).is_ok() {
-        return Ok(());
+    #[cfg(not(target_os = "android"))]
+    {
+        if crate::integration::open_extension_store(&browser).is_ok() {
+            return Ok(());
+        }
+        app.opener()
+            .open_url(crate::integration::store_url(&browser), None::<&str>)
+            .map_err(err)
     }
-    app.opener()
-        .open_url(crate::integration::store_url(&browser), None::<&str>)
-        .map_err(err)
+    #[cfg(target_os = "android")]
+    {
+        let _ = (app, browser);
+        Err("Browser extension integration is unavailable on Android".into())
+    }
 }
 
 // ----- shell / windows ---------------------------------------------------------------------
@@ -1075,7 +1224,10 @@ pub fn app_run_id() -> u64 {
 #[tauri::command]
 pub async fn set_ui_language(app: AppHandle, language: String) -> CmdResult<()> {
     if crate::i18n::set_language(&language) {
+        #[cfg(not(target_os = "android"))]
         crate::tray::relabel(&app);
+        #[cfg(target_os = "android")]
+        let _ = app;
     }
     Ok(())
 }
@@ -1101,17 +1253,25 @@ pub async fn show_main(app: AppHandle) -> CmdResult<()> {
 
 #[tauri::command]
 pub async fn set_autostart(app: AppHandle, enabled: bool) -> CmdResult<bool> {
-    use tauri_plugin_autostart::ManagerExt;
-    if let Some(result) = crate::packaged::set_autostart(enabled) {
-        return result;
+    #[cfg(not(target_os = "android"))]
+    {
+        use tauri_plugin_autostart::ManagerExt;
+        if let Some(result) = crate::packaged::set_autostart(enabled) {
+            return result;
+        }
+        let al = app.autolaunch();
+        if enabled { al.enable() } else { al.disable() }.map_err(err)?;
+        #[cfg(target_os = "linux")]
+        if enabled {
+            crate::appimage::fix_autostart_entry(&app.package_info().name);
+        }
+        al.is_enabled().map_err(err)
     }
-    let al = app.autolaunch();
-    if enabled { al.enable() } else { al.disable() }.map_err(err)?;
-    #[cfg(target_os = "linux")]
-    if enabled {
-        crate::appimage::fix_autostart_entry(&app.package_info().name);
+    #[cfg(target_os = "android")]
+    {
+        let _ = (app, enabled);
+        Ok(false)
     }
-    al.is_enabled().map_err(err)
 }
 
 #[tauri::command]
@@ -1125,19 +1285,35 @@ pub async fn free_space(path: PathBuf) -> CmdResult<Option<u64>> {
 }
 
 #[tauri::command]
-pub async fn clipboard_read() -> CmdResult<String> {
-    Ok({
-        arboard::Clipboard::new()
-            .and_then(|mut c| c.get_text())
-            .unwrap_or_default()
-    })
+pub async fn clipboard_read(app: AppHandle) -> CmdResult<String> {
+    #[cfg(target_os = "android")]
+    {
+        return crate::android::clipboard_read(&app).await;
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        Ok({
+            arboard::Clipboard::new()
+                .and_then(|mut c| c.get_text())
+                .unwrap_or_default()
+        })
+    }
 }
 
 #[tauri::command]
-pub async fn clipboard_write(text: String) -> CmdResult<()> {
-    arboard::Clipboard::new()
-        .and_then(|mut c| c.set_text(text))
-        .map_err(err)
+pub async fn clipboard_write(app: AppHandle, text: String) -> CmdResult<()> {
+    #[cfg(target_os = "android")]
+    {
+        return crate::android::clipboard_write(&app, text).await;
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        arboard::Clipboard::new()
+            .and_then(|mut c| c.set_text(text))
+            .map_err(err)
+    }
 }
 
 #[tauri::command]
@@ -1145,4 +1321,90 @@ pub async fn data_dir(app: AppHandle) -> CmdResult<PathBuf> {
     Ok(crate::packaged::shown_data_dir(
         app.state::<Core>().data_dir(),
     ))
+}
+
+#[tauri::command]
+pub async fn check_update(app: AppHandle) -> CmdResult<Option<serde_json::Value>> {
+    #[cfg(not(target_os = "android"))]
+    {
+        let info = crate::updates::check_update(app).await?;
+        Ok(info.map(|u| serde_json::to_value(u).unwrap_or_default()))
+    }
+    #[cfg(target_os = "android")]
+    {
+        let _ = app;
+        Ok(None)
+    }
+}
+
+#[tauri::command]
+pub async fn install_update(app: AppHandle) -> CmdResult<()> {
+    #[cfg(not(target_os = "android"))]
+    {
+        crate::updates::install_update(app).await
+    }
+    #[cfg(target_os = "android")]
+    {
+        let _ = app;
+        Err("In-app updates are unavailable on Android".into())
+    }
+}
+
+#[tauri::command]
+pub async fn android_pick_files(
+    app: AppHandle,
+    multiple: Option<bool>,
+    mime_types: Option<Vec<String>>,
+) -> CmdResult<Vec<String>> {
+    #[cfg(target_os = "android")]
+    {
+        crate::android::pick_import_files(
+            &app,
+            multiple.unwrap_or(false),
+            mime_types.unwrap_or_else(|| vec!["*/*".to_string()]),
+        )
+        .await
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = (app, multiple, mime_types);
+        Ok(Vec::new())
+    }
+}
+
+#[tauri::command]
+pub async fn android_request_notifications(app: AppHandle) -> CmdResult<bool> {
+    #[cfg(target_os = "android")]
+    {
+        crate::android::request_notifications(&app).await
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        Ok(true)
+    }
+}
+
+#[tauri::command]
+pub async fn android_check_notifications(app: AppHandle) -> CmdResult<bool> {
+    #[cfg(target_os = "android")]
+    {
+        crate::android::check_notifications(&app).await
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        Ok(true)
+    }
+}
+
+#[tauri::command]
+pub async fn android_take_intent(app: AppHandle) -> CmdResult<()> {
+    #[cfg(target_os = "android")]
+    {
+        crate::android::consume_pending_intent(&app).await;
+    }
+    #[cfg(not(target_os = "android"))]
+    let _ = app;
+    Ok(())
 }

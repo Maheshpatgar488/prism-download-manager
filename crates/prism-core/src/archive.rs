@@ -160,7 +160,7 @@ pub fn detect(path: &Path) -> Option<Detected> {
 
 /// Whether Prism can extract a file of this name ("Extract here", the Download complete window).
 pub fn is_archive_name(name: &str) -> bool {
-    detect(Path::new(name)).is_some()
+    detect(Path::new(name)).is_some_and(|d| !cfg!(target_os = "android") || d.format != Format::Rar)
 }
 
 /// What an extraction gave.
@@ -1037,6 +1037,7 @@ impl<R: BufRead> Read for ZstdFrames<R> {
 }
 
 /// RAR through RARLAB's UnRAR library (the `unrar` crate).
+#[cfg(not(target_os = "android"))]
 mod rar {
     use super::*;
     use unrar::error::{Code, UnrarError, When};
@@ -1205,6 +1206,23 @@ mod rar {
         }
         out.files += 1;
         Ok(())
+    }
+}
+
+#[cfg(target_os = "android")]
+mod rar {
+    use super::*;
+
+    pub(super) fn encrypted(_first: &Path) -> Res<bool> {
+        Err(ExtractError::Unsupported(
+            "RAR extraction is not supported on Android".into(),
+        ))
+    }
+
+    pub(super) fn extract(_first: &Path, _out: &mut Out, _password: Option<&str>) -> Res<()> {
+        Err(ExtractError::Unsupported(
+            "RAR extraction is not supported on Android".into(),
+        ))
     }
 }
 

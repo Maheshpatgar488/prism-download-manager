@@ -5,11 +5,13 @@ import { WindowFrame } from "../components/WindowFrame";
 import { Icon } from "../design/icons";
 import { api } from "../lib/api";
 import { t } from "../lib/i18n";
+import { useIsMobileLayout, useMobileNav } from "../lib/mobileNav";
 import { isTorrentLink, looksLikeUrl } from "../lib/present";
 import { hexEncode } from "../lib/route";
 import { readClipboardText, win } from "../lib/win";
 
 export default function AddUrlWindow() {
+  const mobile = useIsMobileLayout();
   const [url, setUrl] = useState("");
   const [auth, setAuth] = useState(false);
   const [user, setUser] = useState("");
@@ -37,7 +39,11 @@ export default function AddUrlWindow() {
       if (model) await api.openWindow("model", hexEncode(url.trim()));
       else if (torrent) await api.openWindow("torrent", hexEncode(url.trim()));
       else await api.addUrl({ url: url.trim(), username: auth ? user : undefined, password: auth ? pass : undefined });
-      await win.close();
+      if (mobile && useMobileNav.getState().stack.some((r) => r.name === "addurl")) {
+        useMobileNav.getState().closeRouteKind("addurl");
+      } else {
+        await win.close();
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -50,20 +56,37 @@ export default function AddUrlWindow() {
       <div className="wbody">
         <div className="field">
           <span className="field__label">{t("Address")}</span>
-          <TextField
-            value={url}
-            onChange={(v) => {
-              setUrl(v);
-              setError("");
-            }}
-            label={t("Download address")}
-            icon={torrent ? "magnet" : "link"}
-            mono
-            autoFocus
-            placeholder={t("https://… , ftp://… or magnet:?…")}
-            invalid={!!error}
-            onEnter={submit}
-          />
+          <div className="withbtn">
+            <TextField
+              value={url}
+              onChange={(v) => {
+                setUrl(v);
+                setError("");
+              }}
+              label={t("Download address")}
+              icon={torrent ? "magnet" : "link"}
+              mono
+              autoFocus={!mobile}
+              placeholder={t("https://… , ftp://… or magnet:?…")}
+              invalid={!!error}
+              onEnter={submit}
+            />
+            {mobile && (
+              <button
+                type="button"
+                className="btn"
+                onClick={async () => {
+                  const text = (await readClipboardText()).trim();
+                  if (text) {
+                    setUrl(text);
+                    setError("");
+                  }
+                }}
+              >
+                <Icon name="clipboard" size={15} /> {t("Paste")}
+              </button>
+            )}
+          </div>
           <span className={`field__hint${error ? " text-danger" : ""}`}>
             {error || (torrent ? t("Torrent — you will choose the files next.") : t("Prism checks the address and shows the Download File dialog."))}
           </span>

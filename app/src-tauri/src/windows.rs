@@ -2,6 +2,8 @@
 //!
 //! Every window loads the same SPA; the hash route (`#/capture/<id>`) selects the view.
 
+#[cfg(not(target_os = "android"))]
+mod desktop {
 use prism_core::manager::Core;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -1049,3 +1051,108 @@ mod tests {
         assert_eq!(window.overlap(&Rect { x: 5000, ..WORK }), 0);
     }
 }
+}
+
+#[cfg(not(target_os = "android"))]
+pub use desktop::*;
+
+#[cfg(target_os = "android")]
+mod mobile {
+    use std::sync::atomic::AtomicBool;
+    use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
+
+    pub const REMEMBER_POSITION: &[&str] = &[];
+    pub const SHOW_ON_CREATE: bool = true;
+    pub static MAIN_WANTED: AtomicBool = AtomicBool::new(true);
+
+    pub fn state_label(label: &str) -> &str {
+        label
+    }
+
+    pub fn open(app: &AppHandle, kind: &str, id: Option<&str>) -> tauri::Result<()> {
+        let _ = app.emit(
+            "open-route",
+            serde_json::json!({
+                "kind": kind,
+                "id": id,
+            }),
+        );
+        Ok(())
+    }
+
+    pub fn count(_app: &AppHandle, _kind: &str) -> usize {
+        0
+    }
+
+    pub fn open_tools(app: &AppHandle, request: &serde_json::Value) -> tauri::Result<()> {
+        let _ = app.emit(
+            "open-route",
+            serde_json::json!({
+                "kind": "tools",
+                "request": request,
+            }),
+        );
+        let _ = app.emit("tools-request", request);
+        Ok(())
+    }
+
+    pub fn open_send(app: &AppHandle, paths: Vec<std::path::PathBuf>) -> tauri::Result<()> {
+        let request = serde_json::json!({ "paths": paths });
+        let _ = app.emit(
+            "open-route",
+            serde_json::json!({
+                "kind": "send",
+                "request": request,
+            }),
+        );
+        let _ = app.emit("send-request", &request);
+        Ok(())
+    }
+
+    pub fn apply_zoom(_app: &AppHandle, _zoom: f64) {}
+
+    pub fn open_details(app: &AppHandle, id: &str) -> tauri::Result<()> {
+        open(app, "details", Some(id))
+    }
+
+    pub fn open_progress(_app: &AppHandle, _id: &str) {
+        // On Android, live progress renders inline in the download list and notification bar.
+    }
+
+    pub fn close_progress(_app: &AppHandle, _id: &str) {}
+
+    pub fn dispose(window: &WebviewWindow) {
+        let _ = window.emit("close-route", ());
+    }
+
+    pub fn toggle_mini(_app: &AppHandle) -> tauri::Result<bool> {
+        Ok(false)
+    }
+
+    pub fn toggle_dropzone(_app: &AppHandle) -> tauri::Result<bool> {
+        Ok(false)
+    }
+
+    pub fn show_main(app: &AppHandle) {
+        if let Some(w) = app.get_webview_window("main") {
+            let _ = w.set_focus();
+        }
+    }
+
+    pub fn match_main_title_bar(_app: &AppHandle, _show: bool) -> bool {
+        false
+    }
+
+    pub fn restore_main(_app: &AppHandle, _main: &WebviewWindow) {}
+
+    pub fn update_dock(_app: &AppHandle, _main_open: bool) {}
+
+    pub fn main_is_open(_app: &AppHandle) -> bool {
+        true
+    }
+
+    pub fn release_main_later(_app: &AppHandle) {}
+}
+
+#[cfg(target_os = "android")]
+pub use mobile::*;

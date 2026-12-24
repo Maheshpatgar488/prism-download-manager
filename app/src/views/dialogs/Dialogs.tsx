@@ -121,9 +121,11 @@ function CategoryDialog({ open, category, onClose }: { open: boolean; category?:
       <Field label={t("Save folder")} hint={t("Leave empty to use the default download folder.")}>
         <div className="withbtn">
           <TextField value={dir} onChange={setDir} icon="folder" label={t("Save folder")} placeholder={t("Default folder")} />
-          <button type="button" className="btn" onClick={() => void browse(dir, setDir)}>
-            {t("Browse…")}
-          </button>
+          {!useApp.getState().capabilities.scopedStorage && (
+            <button type="button" className="btn" onClick={() => void browse(dir, setDir)}>
+              {t("Browse…")}
+            </button>
+          )}
         </div>
       </Field>
     </Modal>
@@ -205,9 +207,11 @@ function PropertiesDialog({ id, onClose }: { id: string | null; onClose: () => v
       <Field label={t("Save to")}>
         <div className="withbtn">
           <TextField value={f.saveDir} onChange={(v) => set("saveDir", v)} icon="folder" label={t("Save folder")} />
-          <button type="button" className="btn" onClick={() => void browse(f.saveDir, (v) => set("saveDir", v))}>
-            {t("Browse…")}
-          </button>
+          {!useApp.getState().capabilities.scopedStorage && (
+            <button type="button" className="btn" onClick={() => void browse(f.saveDir, (v) => set("saveDir", v))}>
+              {t("Browse…")}
+            </button>
+          )}
         </div>
       </Field>
       <div className="row2">

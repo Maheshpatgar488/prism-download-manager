@@ -2,6 +2,8 @@
 
 import { api, inTauri } from "./api";
 import { demoHost } from "./demoHost";
+import { useMobileNav } from "./mobileNav";
+import { IS_ANDROID, isMobileViewport } from "./platform";
 
 async function current() {
   if (!inTauri) return null;
@@ -11,6 +13,7 @@ async function current() {
 
 export const win = {
   show: async () => {
+    if (IS_ANDROID) return;
     const w = await current();
     if (w) {
       await w.show();
@@ -18,24 +21,69 @@ export const win = {
     }
   },
   /** Closes this window for good (dialogs are destroyed, not kept hidden); the main window
-   * goes through the normal close request (to the tray, if enabled). */
+   * goes through the normal close request (to the tray, if enabled). On single-WebView mobile
+   * it pops the top route sheet instead. */
   close: async () => {
+    if (useMobileNav.getState().stack.length > 0 && (IS_ANDROID || isMobileViewport())) {
+      useMobileNav.getState().popRoute();
+      return;
+    }
     demoHost()?.close(window);
     const w = await current();
     if (!w) return;
     if (w.label === "main") await w.close();
     else await api.disposeWindow().catch(() => w.destroy());
   },
-  minimize: async () => (await current())?.minimize(),
-  toggleMaximize: async () => (await current())?.toggleMaximize(),
-  isMaximized: async () => (await (await current())?.isMaximized()) ?? false,
-  onResized: async (cb: () => void) => (await current())?.onResized(cb),
-  setAlwaysOnTop: async (on: boolean) => (await current())?.setAlwaysOnTop(on),
+  minimize: async () => {
+    if (IS_ANDROID) return;
+    return (await current())?.minimize();
+  },
+  toggleMaximize: async () => {
+    if (IS_ANDROID) return;
+    return (await current())?.toggleMaximize();
+  },
+  isMaximized: async () => {
+    if (IS_ANDROID) return false;
+    return (await (await current())?.isMaximized()) ?? false;
+  },
+  onResized: async (cb: () => void) => {
+    if (IS_ANDROID) return undefined;
+    return (await current())?.onResized(cb);
+  },
+  setAlwaysOnTop: async (on: boolean) => {
+    if (IS_ANDROID) return;
+    return (await current())?.setAlwaysOnTop(on);
+  },
 };
 
-/** Folder picker (plugin-dialog). Returns null when cancelled or outside Tauri. */
+function mimeTypesFromFilters(filters?: { name: string; extensions: string[] }[]): string[] {
+  if (!filters?.length) return ["*/*"];
+  const mimes = new Set<string>();
+  for (const f of filters) {
+    for (const ext of f.extensions) {
+      switch (ext.toLowerCase()) {
+        case "torrent":
+          mimes.add("application/x-bittorrent");
+          break;
+        case "json":
+          mimes.add("application/json");
+          break;
+        case "txt":
+        case "log":
+          mimes.add("text/plain");
+          break;
+        default:
+          mimes.add("*/*");
+          break;
+      }
+    }
+  }
+  return [...mimes];
+}
+
+/** Folder picker (plugin-dialog). Returns null when cancelled, outside Tauri, or on Scoped Storage Android. */
 export async function pickFolder(defaultPath?: string): Promise<string | null> {
-  if (!inTauri) return null;
+  if (!inTauri || IS_ANDROID) return null;
   const { open } = await import("@tauri-apps/plugin-dialog");
   const r = await open({ directory: true, multiple: false, defaultPath });
   return typeof r === "string" ? r : null;
@@ -43,13 +91,27 @@ export async function pickFolder(defaultPath?: string): Promise<string | null> {
 
 export async function pickFile(filters: { name: string; extensions: string[] }[]): Promise<string | null> {
   if (!inTauri) return null;
+  if (IS_ANDROID) {
+    const picked = await api.androidPickFiles(false, mimeTypesFromFilters(filters));
+    return picked[0] ?? null;
+  }
   const { open } = await import("@tauri-apps/plugin-dialog");
   const r = await open({ directory: false, multiple: false, filters });
   return typeof r === "string" ? r : null;
 }
 
+export async function pickFiles(mimeTypes: string[] = ["*/*"]): Promise<string[]> {
+  if (!inTauri) return [];
+  if (IS_ANDROID) {
+    return api.androidPickFiles(true, mimeTypes);
+  }
+  const { open } = await import("@tauri-apps/plugin-dialog");
+  const r = await open({ directory: false, multiple: true });
+  return Array.isArray(r) ? r : typeof r === "string" ? [r] : [];
+}
+
 export async function pickSavePath(defaultPath: string, filters: { name: string; extensions: string[] }[]): Promise<string | null> {
-  if (!inTauri) return null;
+  if (!inTauri || IS_ANDROID) return null;
   const { save } = await import("@tauri-apps/plugin-dialog");
   return save({ defaultPath, filters });
 }

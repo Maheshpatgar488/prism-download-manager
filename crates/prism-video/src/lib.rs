@@ -168,6 +168,9 @@ impl VideoService {
     /// `--js-runtimes`) or one that doesn't run (#193), or an ffmpeg from the system that doesn't run (#45: yt-dlp then stopped
     /// at the end of a video with "ffmpeg not found").
     pub async fn needs_tools(&self) -> bool {
+        if cfg!(target_os = "android") {
+            return false;
+        }
         let o = self.options();
         let d = &self.inner.tools_dir;
         match tools::resolve(Tool::YtDlp, d, &o) {
@@ -235,6 +238,9 @@ impl VideoService {
     /// yt-dlp or Deno is missing (or the system's yt-dlp is too old): what reading a page's
     /// formats needs. ffmpeg only comes in when a download is put together (#172).
     pub async fn needs_probe_tools(&self) -> bool {
+        if cfg!(target_os = "android") {
+            return false;
+        }
         let o = self.options();
         let d = &self.inner.tools_dir;
         match tools::resolve(Tool::YtDlp, d, &o) {
@@ -253,6 +259,11 @@ impl VideoService {
         &self,
         progress: impl Fn(ToolProgress) + Send + Sync,
     ) -> Result<ToolStatus> {
+        if cfg!(target_os = "android") {
+            return Err(VideoError::Unsupported(
+                "External video tools (yt-dlp, FFmpeg, Deno) are not available on Android".into(),
+            ));
+        }
         let _guard = self.inner.install_lock.lock().await;
         let o = self.options();
         let d = self.inner.tools_dir.clone();
@@ -299,6 +310,11 @@ impl VideoService {
         tool: Tool,
         progress: impl Fn(ToolProgress) + Send + Sync,
     ) -> Result<ToolInfo> {
+        if cfg!(target_os = "android") {
+            return Err(VideoError::Unsupported(
+                "External video tools (yt-dlp, FFmpeg, Deno) are not available on Android".into(),
+            ));
+        }
         let _guard = self.inner.install_lock.lock().await;
         let o = self.options();
         let d = self.inner.tools_dir.clone();
@@ -318,6 +334,11 @@ impl VideoService {
     /// Check the configured channel's latest release and replace the managed
     /// yt-dlp if its SHA-256 differs from the published one. Installs it when missing.
     pub async fn update_ytdlp(&self) -> Result<UpdateOutcome> {
+        if cfg!(target_os = "android") {
+            return Err(VideoError::Unsupported(
+                "yt-dlp is not available on Android".into(),
+            ));
+        }
         let _guard = self.inner.install_lock.lock().await;
         let o = self.options();
         let d = self.inner.tools_dir.clone();
@@ -374,6 +395,11 @@ impl VideoService {
     /// `yt-dlp -J` the URL. Playlists/channels (or `list=` URLs with
     /// `ctx.want_playlist`) are listed flat.
     pub async fn probe(&self, url: &str, ctx: &RequestContext) -> Result<Probe> {
+        if cfg!(target_os = "android") {
+            return Err(VideoError::Unsupported(
+                "Video site extraction (yt-dlp) is not supported on Android in this release; direct HTTP/FTP, HLS (.m3u8), DASH (.mpd), and Magnet/Torrent links are supported".into(),
+            ));
+        }
         let url = &probe::extractor_url(url);
         match self.probe_opts(url, ctx).await {
             Err(e) => match without_page_cookies(url, ctx, &e) {
@@ -518,6 +544,11 @@ impl VideoService {
         progress: UnboundedSender<YtProgress>,
         cancel: CancellationToken,
     ) -> Result<PathBuf> {
+        if cfg!(target_os = "android") {
+            return Err(VideoError::Unsupported(
+                "yt-dlp is not available on Android".into(),
+            ));
+        }
         match self
             .run_ytdlp_opts(job, progress.clone(), cancel.clone())
             .await
@@ -594,6 +625,11 @@ impl VideoService {
     /// ffmpeg + ffprobe for the Tools (convert, make smaller): any copy that's there (custom,
     /// managed or the system's), else the managed one is downloaded now.
     pub async fn ensure_ffmpeg(&self, progress: impl Fn(ToolProgress) + Send + Sync) -> Result<()> {
+        if cfg!(target_os = "android") {
+            return Err(VideoError::Unsupported(
+                "FFmpeg is not available on Android".into(),
+            ));
+        }
         let _guard = self.inner.install_lock.lock().await;
         let o = self.options();
         let d = self.inner.tools_dir.clone();
@@ -608,6 +644,9 @@ impl VideoService {
 
     /// Whether ffmpeg and ffprobe are there (no download needed before a tool runs).
     pub fn ffmpeg_ready(&self) -> bool {
+        if cfg!(target_os = "android") {
+            return false;
+        }
         let o = self.options();
         let d = &self.inner.tools_dir;
         tools::resolve(Tool::Ffmpeg, d, &o).0.is_some()
@@ -616,6 +655,11 @@ impl VideoService {
 
     /// Read a file for the Tools (see [`media::MediaInfo`]).
     pub async fn media_inspect(&self, path: &Path) -> Result<media::MediaInfo> {
+        if cfg!(target_os = "android") {
+            return Err(VideoError::Unsupported(
+                "FFprobe is not available on Android".into(),
+            ));
+        }
         let ffprobe = self.require(Tool::Ffprobe)?;
         let mut info = media::probe::inspect(&ffprobe, path).await?;
         // Only formats this ffmpeg can make (a system ffmpeg may lack an encoder).
@@ -638,6 +682,11 @@ impl VideoService {
         progress: media::ProgressFn<'_>,
         cancel: &CancellationToken,
     ) -> Result<PathBuf> {
+        if cfg!(target_os = "android") {
+            return Err(VideoError::Unsupported(
+                "FFmpeg is not available on Android".into(),
+            ));
+        }
         let ffmpeg = self.require(Tool::Ffmpeg)?;
         let flat = media::decode_tiles(&ffmpeg, info, cancel).await?;
         let info = flat.as_ref().map_or(info, |(i, _)| i);
@@ -653,6 +702,11 @@ impl VideoService {
         progress: media::ProgressFn<'_>,
         cancel: &CancellationToken,
     ) -> Result<media::ShrinkOutcome> {
+        if cfg!(target_os = "android") {
+            return Err(VideoError::Unsupported(
+                "FFmpeg is not available on Android".into(),
+            ));
+        }
         let ffmpeg = self.require(Tool::Ffmpeg)?;
         let flat = media::decode_tiles(&ffmpeg, info, cancel).await?;
         let info = flat.as_ref().map_or(info, |(i, _)| i);
@@ -666,6 +720,11 @@ impl VideoService {
         progress: Option<UnboundedSender<YtProgress>>,
         cancel: CancellationToken,
     ) -> Result<PathBuf> {
+        if cfg!(target_os = "android") {
+            return Err(VideoError::Unsupported(
+                "FFmpeg is not available on Android".into(),
+            ));
+        }
         let ffmpeg = self.require(Tool::Ffmpeg)?;
         let client = tools::http_client(&self.options(), true)?;
         ffmpeg::postprocess(&ffmpeg, &client, job, progress.as_ref(), &cancel).await

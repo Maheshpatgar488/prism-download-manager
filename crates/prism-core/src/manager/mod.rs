@@ -58,8 +58,8 @@ impl Default for CoreOptions {
     fn default() -> Self {
         Self {
             data_dir: paths::data_dir(),
-            ipc: true,
-            clipboard: true,
+            ipc: !cfg!(target_os = "android"),
+            clipboard: !cfg!(target_os = "android"),
         }
     }
 }
@@ -76,6 +76,7 @@ pub struct Bootstrap {
     pub grabber_projects: Vec<GrabberProject>,
     pub data_dir: PathBuf,
     pub captures: Vec<CaptureInfo>,
+    pub capabilities: crate::platform::PlatformCapabilities,
 }
 
 /// Fields the user may edit on an existing item (Properties dialog).
@@ -263,7 +264,7 @@ impl Core {
         core.apply_runtime_settings();
         core.spawn_background(outcome_rx);
 
-        if opts.ipc {
+        if !cfg!(target_os = "android") && opts.ipc {
             let handler: Arc<dyn crate::ipc::IpcHandler> = Arc::new(core.clone());
             match crate::ipc::IpcServer::start(
                 handler,
@@ -276,7 +277,7 @@ impl Core {
                 Err(e) => tracing::error!("browser IPC unavailable: {e}"),
             }
         }
-        if opts.clipboard {
+        if !cfg!(target_os = "android") && opts.clipboard {
             core.start_clipboard_monitor();
         }
         // Torrents that were active need the session; start it lazily in the background.
@@ -302,8 +303,11 @@ impl Core {
             core.continue_items(interrupted);
         }
         // HLS/DASH need ffmpeg to join video and audio: find it now, not only after an update.
-        let c = core.clone();
-        tokio::spawn(async move { c.sync_ffmpeg_path().await });
+        #[cfg(not(target_os = "android"))]
+        {
+            let c = core.clone();
+            tokio::spawn(async move { c.sync_ffmpeg_path().await });
+        }
         let c = core.clone();
         tokio::spawn(async move { c.remove_deleted_files().await });
         // "Remove finished downloads from the list after…" (#224): a minute after start (the
@@ -381,6 +385,7 @@ impl Core {
             grabber_projects: self.0.db.grabber_projects().unwrap_or_default(),
             data_dir: self.0.data_dir.clone(),
             captures: st.captures.values().map(|c| c.info.clone()).collect(),
+            capabilities: crate::platform::PlatformCapabilities::current(),
         }
     }
 
@@ -805,6 +810,9 @@ impl Core {
     /// or a network share that's away doesn't count as missing. Torrents (folders of files) aren't
     /// checked.
     pub fn missing_files(&self) -> Vec<String> {
+        if cfg!(target_os = "android") {
+            return Vec::new();
+        }
         let finished: Vec<(String, PathBuf, PathBuf)> = {
             let st = self.0.state.lock();
             st.items
@@ -1099,7 +1107,11 @@ impl Core {
         self.0.state.lock().jobs.remove(&id);
         platform_keep_awake(self);
         match outcome.result {
-            jobs::JobResult::Completed { path, size } => {
+            jobs::JobResult::Completed {
+                path,
+                size,
+                extra_files,
+            } => {
                 let file_name = path.file_name().map(|n| n.to_string_lossy().into_owned());
                 self.with_item(&id, |i| {
                     i.status = Status::Processing;
@@ -1111,10 +1123,15 @@ impl Core {
                     }
                     i.size = Some(size);
                     i.downloaded = size;
+                    i.extra_files = extra_files;
                     i.resume = None;
                 });
                 let av = self.settings().antivirus;
-                let scan = crate::antivirus::scan(&av, &path).await;
+                let scan = if cfg!(target_os = "android") {
+                    crate::antivirus::ScanResult::Skipped
+                } else {
+                    crate::antivirus::scan(&av, &path).await
+                };
                 let error = match &scan {
                     crate::antivirus::ScanResult::Infected { detail } => {
                         Some(format!("Antivirus: threat detected\n{detail}"))

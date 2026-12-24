@@ -104,3 +104,41 @@ See [`extension/README.md`](extension/README.md). In short: load
 `extension/build/chromium` unpacked in Chromium-based browsers (Developer mode), and
 `extension/build/firefox/manifest.json` as a temporary add-on in Firefox (or sign the
 generated zip on addons.mozilla.org as an unlisted add-on for a permanent install).
+
+## Android (experimental mobile port)
+
+The Android project lives in [`app/src-tauri/gen/android`](app/src-tauri/gen/android) and builds against [`app/src-tauri/tauri.android.conf.json`](app/src-tauri/tauri.android.conf.json).
+
+### Android prerequisites
+
+- Java 17+ (`JAVA_HOME`)
+- Android SDK (`compileSdk 35`, `targetSdk 35`, `minSdk 24`, `build-tools 35.0.0`) with `ANDROID_HOME` set
+- Android NDK (`NDK_HOME` set)
+- Rust Android targets:
+
+```bash
+rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android i686-linux-android
+```
+
+### Android dev & APK/AAB builds
+
+First install frontend packages (`npm ci --prefix app`) and ensure the Gradle wrapper (`gradlew`, `gradle/wrapper/`) is generated in `app/src-tauri/gen/android` if needed (`gradle wrapper --gradle-version 8.8 -p app/src-tauri/gen/android`).
+
+```bash
+# Development on connected device / emulator
+cd app
+npm run tauri -- android dev --config src-tauri/tauri.android.conf.json
+
+# Release APK / Android App Bundle (.aab)
+cd app
+npm run tauri -- android build --apk --config src-tauri/tauri.android.conf.json
+```
+
+Alternatively, to build native libraries with `cargo-ndk` + Gradle directly:
+
+```bash
+npm run build --prefix app
+cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -o app/src-tauri/gen/android/app/src/main/jniLibs build -p prism-app --lib --release
+gradle -p app/src-tauri/gen/android assembleRelease
+```
+

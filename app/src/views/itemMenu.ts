@@ -50,7 +50,7 @@ export function itemMenu(ids: string[]): MenuEntry[] {
 
   // A finished archive (#339): extract it, or give the password it waits for.
   const archive: MenuEntry[] =
-    one && isExtractable(one) && !st.missing[one.id]
+    one && isExtractable(one, st.capabilities.rarExtract) && !st.missing[one.id]
       ? archiveNote(one)?.state === "needsPassword"
         ? [{ label: t("Enter password…"), icon: "key", onSelect: () => ui.openDialog({ kind: "archivePassword", id: one.id }) }]
         : [{ label: t("Extract here"), icon: "file-archive", disabled: archiveNote(one)?.state === "extracting", onSelect: () => void actions.extract(one.id) }]
@@ -59,7 +59,7 @@ export function itemMenu(ids: string[]): MenuEntry[] {
   // A finished picture, song or video: convert it, or make it smaller for a size limit.
   const media = mediaPath(one);
   const tools: MenuEntry[] =
-    media && one
+    media && one && st.capabilities.mediaFfmpeg
       ? [
           { separator: true },
           {
@@ -86,6 +86,8 @@ export function itemMenu(ids: string[]): MenuEntry[] {
         ]
       : [];
 
+  const shareEntry: MenuEntry[] =
+    st.capabilities.scopedStorage && one && done ? [{ label: t("Share…"), icon: "external", onSelect: () => actions.share(one.id) }] : [];
   const sendEntry: MenuEntry[] = sendable ? [{ label: t("Send with Prism Send…"), icon: "send", onSelect: () => openSend(list.map((i) => fullPath(i.saveDir, i.fileName))) }] : [];
   const downloadEntries: MenuEntry[] = received
     ? []
@@ -105,13 +107,14 @@ export function itemMenu(ids: string[]): MenuEntry[] {
       ];
   return [
     { label: t("Open"), icon: "open-file", kbd: "Enter", disabled: !done, onSelect: () => one && actions.open(one.id) },
+    ...shareEntry,
     { label: showInFolderLabel(), icon: "folder-open", disabled: !one, onSelect: () => one && actions.reveal(one.id) },
     ...sendEntry,
     ...archive,
     ...tools,
     ...downloadEntries,
     { separator: true },
-    { label: t("Move to folder…"), icon: "folder-open", onSelect: () => void actions.moveToFolder(ids) },
+    ...(!st.capabilities.scopedStorage ? [{ label: t("Move to folder…"), icon: "folder-open" as const, onSelect: () => void actions.moveToFolder(ids) }] : []),
     { label: t("Move to category"), icon: "tag", submenu: categoryEntries },
     { label: t("Move to queue"), icon: "queue", submenu: queueEntries },
     { label: t("Move up in queue"), icon: "chevron-up", disabled: !inQueue, onSelect: () => actions.moveInQueue(ids, -1) },

@@ -71,6 +71,7 @@ pub(crate) enum JobResult {
     Completed {
         path: PathBuf,
         size: u64,
+        extra_files: Vec<PathBuf>,
     },
     Paused {
         resume: Option<serde_json::Value>,
@@ -814,6 +815,7 @@ fn spawn_engine(core: &Core, item: &DownloadItem, media: bool) -> Result<Job> {
             Ok(done) => JobResult::Completed {
                 path: done.path,
                 size: done.size,
+                extra_files: done.extra_files,
             },
             Err(EngineError::Paused) => JobResult::Paused { resume: resume() },
             Err(EngineError::Cancelled) => JobResult::Cancelled,
@@ -884,7 +886,11 @@ impl VideoJob {
                     }
                     JobResult::Cancelled
                 }
-                (Ok((path, size)), None) => JobResult::Completed { path, size },
+                (Ok((path, size)), None) => JobResult::Completed {
+                    path,
+                    size,
+                    extra_files: Vec::new(),
+                },
                 (Err(e), None) => JobResult::Failed {
                     error: format!("{e:#}"),
                     resume,
@@ -1682,7 +1688,11 @@ impl TorrentJob {
         tokio::spawn(async move {
             let result = j.run(&core, &item).await;
             let result = match result {
-                Ok(Some((path, size))) => JobResult::Completed { path, size },
+                Ok(Some((path, size))) => JobResult::Completed {
+                    path,
+                    size,
+                    extra_files: Vec::new(),
+                },
                 Ok(None) => JobResult::Paused { resume: None },
                 Err(e) => JobResult::Failed {
                     error: format!("{e:#}"),
@@ -2145,6 +2155,9 @@ impl Core {
 
     /// Point the engine's HLS/DASH remuxer at the ffmpeg the video service resolved.
     pub async fn sync_ffmpeg_path(&self) {
+        if cfg!(target_os = "android") {
+            return;
+        }
         let status = self.0.video.tool_status().await;
         *self.0.ffmpeg_path.lock() = status.ffmpeg.path.clone();
         self.apply_engine_config();

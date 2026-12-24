@@ -1,6 +1,13 @@
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
+import { MobileBottomNav } from "../components/mobile/MobileBottomNav";
+import { MobileDownloadList } from "../components/mobile/MobileDownloadList";
+import { MobileEmbeddedContext } from "../components/mobile/MobileEmbeddedContext";
+import { MobileHubView } from "../components/mobile/MobileHubView";
+import { MobileQueuesView } from "../components/mobile/MobileQueuesView";
+import { MobileTopBar } from "../components/mobile/MobileTopBar";
 import { handleDrop } from "../lib/drop";
+import { useIsMobileLayout, useMobileNav } from "../lib/mobileNav";
 import { win } from "../lib/win";
 import { Icon } from "../design/icons";
 import { actions } from "../lib/actions";
@@ -23,7 +30,10 @@ import { TitleRow } from "./TitleRow";
 import { UpdateBanner } from "./UpdateBanner";
 import { Toolbar } from "./Toolbar";
 import { listIds } from "./useListing";
-import { IS_MAC, shortcutKey } from "../lib/platform";
+import { IS_ANDROID, IS_MAC, shortcutKey } from "../lib/platform";
+
+const MobileToolsView = lazy(() => import("../windows/ToolsWindow"));
+const MobileSendView = lazy(() => import("../windows/SendWindow"));
 
 const isTyping = (target: EventTarget | null) => {
   const el = target as HTMLElement | null;
@@ -31,6 +41,10 @@ const isTyping = (target: EventTarget | null) => {
 };
 
 export function MainWindow() {
+  const mobile = useIsMobileLayout();
+  const mobileTab = useMobileNav((s) => s.tab);
+  const lastToolsRequest = useMobileNav((s) => s.lastToolsRequest);
+  const lastSendPaths = useMobileNav((s) => s.lastSendPaths);
   const bottomOpen = useUi((s) => s.bottomOpen);
   const bottomHeight = useUi((s) => s.bottomHeight);
   const dragOver = useUi((s) => s.dragOver);
@@ -62,7 +76,7 @@ export function MainWindow() {
   // Square corners while maximized / fullscreen, rounded otherwise (see shell.css).
   useEffect(() => {
     const root = document.documentElement;
-    root.dataset.os = /Mac/i.test(navigator.userAgent) ? "mac" : /Windows/i.test(navigator.userAgent) ? "windows" : "linux";
+    root.dataset.os = IS_ANDROID ? "android" : IS_MAC ? "mac" : /Windows/i.test(navigator.userAgent) ? "windows" : "linux";
     const sync = () => void win.isMaximized().then((m) => root.toggleAttribute("data-maximized", m));
     sync();
     let off: (() => void) | undefined;
@@ -93,6 +107,45 @@ export function MainWindow() {
     useUi.getState().setDragOver(false);
     await handleDrop(e.dataTransfer);
   };
+
+  if (mobile) {
+    return (
+      <div className="m-shell" onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}>
+        <main className="m-main">
+          {mobileTab === "downloads" && (
+            <>
+              <MobileTopBar />
+              <MobileDownloadList />
+            </>
+          )}
+          {mobileTab === "queues" && <MobileQueuesView />}
+          {mobileTab === "tools" && (
+            <div className="m-tabpage">
+              <MobileEmbeddedContext.Provider value={true}>
+                <Suspense fallback={null}>
+                  <MobileToolsView request={lastToolsRequest} />
+                </Suspense>
+              </MobileEmbeddedContext.Provider>
+            </div>
+          )}
+          {mobileTab === "send" && (
+            <div className="m-tabpage">
+              <MobileEmbeddedContext.Provider value={true}>
+                <Suspense fallback={null}>
+                  <MobileSendView route={{ paths: lastSendPaths }} />
+                </Suspense>
+              </MobileEmbeddedContext.Provider>
+            </div>
+          )}
+          {mobileTab === "hub" && <MobileHubView />}
+        </main>
+        <MobileBottomNav />
+        <Sheets />
+        <Dialogs />
+        <Onboarding />
+      </div>
+    );
+  }
 
   return (
     <div className={compact ? "win canvas win--compact" : rail ? "win canvas win--rail" : "win canvas"} onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}>

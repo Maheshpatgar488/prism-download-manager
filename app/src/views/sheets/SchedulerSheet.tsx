@@ -210,16 +210,18 @@ export function SchedulerSheet({ initial }: { initial?: string }) {
                 <Checkbox checked={s.retryFailed} onChange={(v) => setS({ retryFailed: v })}>
                   {t("Retry failed downloads")}
                 </Checkbox>
-                <Checkbox checked={s.wake} onChange={(v) => setS({ wake: v })}>
-                  {t("Wake the computer to start")}
-                </Checkbox>
+                {useApp.getState().capabilities.powerActions && (
+                  <Checkbox checked={s.wake} onChange={(v) => setS({ wake: v })}>
+                    {t("Wake the computer to start")}
+                  </Checkbox>
+                )}
               </div>
             </div>
             <div className="frow frow--start">
               <span>{t("When finished")}</span>
               <div>
                 <div className="after">
-                  {AFTER.map((a) => (
+                  {AFTER.filter((a) => useApp.getState().capabilities.powerActions || ["none", "sound", "exit"].includes(a.type)).map((a) => (
                     <button
                       key={a.type}
                       type="button"

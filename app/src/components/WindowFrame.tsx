@@ -3,7 +3,10 @@ import { Icon } from "../design/icons";
 import { inTauri } from "../lib/api";
 import { demoHost } from "../lib/demoHost";
 import { t } from "../lib/i18n";
+import { useIsMobileLayout, useMobileNav } from "../lib/mobileNav";
 import { win } from "../lib/win";
+import { MobileBottomSheet } from "./mobile/MobileBottomSheet";
+import { useIsMobileEmbedded } from "./mobile/MobileEmbeddedContext";
 
 /** Preview sizes mirror `spec()` in src-tauri/src/windows.rs (used only in the browser preview). */
 export const WINDOW_SIZES: Record<string, [number, number]> = {
@@ -40,7 +43,14 @@ interface Props {
  * Outside Tauri the window is staged at its real size on a wallpaper for previews.
  */
 export function WindowFrame({ kind, title, icon, actions, onClose, minimizable, children, className, bare }: Props) {
+  const mobile = useIsMobileLayout();
+  const embedded = useIsMobileEmbedded();
+  const stackLen = useMobileNav((s) => s.stack.length);
+  const overlaySheet = mobile && !embedded && stackLen > 0;
+  const close = onClose ?? (() => void win.close());
+
   useEffect(() => {
+    if (mobile) return;
     // After the first paint; the timer covers webviews that pause animation frames while hidden.
     let shown = false;
     const show = () => {
@@ -52,16 +62,49 @@ export function WindowFrame({ kind, title, icon, actions, onClose, minimizable, 
     requestAnimationFrame(() => requestAnimationFrame(show));
     const timer = window.setTimeout(show, 120);
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [mobile]);
 
-  const close = onClose ?? (() => void win.close());
   useEffect(() => {
+    if (overlaySheet || embedded) return;
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !e.defaultPrevented && !document.querySelector(".modal-scrim, .menu--floating")) close();
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [close]);
+  }, [close, overlaySheet, embedded]);
+
+  if (mobile && embedded) {
+    return (
+      <div className={`wframe wframe--embedded ${className ?? ""}`}>
+        {!bare && (
+          <header className="m-sheet__head" style={{ paddingInline: 8, paddingBottom: 10 }}>
+            {icon}
+            <div className="m-sheet__titles">
+              <h2 className="m-sheet__title">{title}</h2>
+            </div>
+            {actions}
+          </header>
+        )}
+        {children}
+      </div>
+    );
+  }
+
+  if (overlaySheet) {
+    return (
+      <MobileBottomSheet
+        open
+        onClose={close}
+        title={title}
+        icon={icon}
+        headerExtra={actions}
+        fullHeight={kind !== "addurl" && kind !== "complete"}
+        className={className}
+      >
+        {children}
+      </MobileBottomSheet>
+    );
+  }
 
   const frame = (
     <div className={`wframe glass-strong ${className ?? ""}`}>

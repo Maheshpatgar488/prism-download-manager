@@ -2,9 +2,11 @@
 // the 4 Hz progress stream only re-renders the rows that changed.
 
 import { create } from "zustand";
-import { api, onCoreEvent } from "./api";
+import { api, inTauri, onCoreEvent } from "./api";
 import { isAsleep, onAsleepChange } from "./asleep";
 import { parseHex, setCustomAccent } from "./color";
+import { useMobileNav } from "./mobileNav";
+import { IS_ANDROID, isMobileViewport } from "./platform";
 import { parseRoute } from "./route";
 import { customSoundFile, NATIVE_SOUNDS, soundFile } from "./sounds";
 import { applyZoom, uiZoom } from "./zoom";
@@ -14,11 +16,25 @@ import type {
   CoreEvent,
   DownloadItem,
   GrabberProject,
+  PlatformCapabilities,
   Progress,
   Queue,
   Settings,
   Status,
 } from "./types";
+
+export const DEFAULT_CAPABILITIES: PlatformCapabilities = {
+  isAndroid: IS_ANDROID,
+  videoTools: !IS_ANDROID,
+  mediaFfmpeg: !IS_ANDROID,
+  clipboardMonitor: !IS_ANDROID,
+  browserIpc: !IS_ANDROID,
+  powerActions: !IS_ANDROID,
+  autostart: !IS_ANDROID,
+  rarExtract: !IS_ANDROID,
+  scopedStorage: IS_ANDROID,
+  inAppUpdater: !IS_ANDROID,
+};
 
 /** Sidebar selection: a category, a status group, a queue, a grabber project or trash. */
 export type View =
@@ -35,6 +51,7 @@ export interface AppState {
   ready: boolean;
   version: string;
   dataDir: string;
+  capabilities: PlatformCapabilities;
   items: Record<string, DownloadItem>;
   progress: Record<string, Progress>;
   categories: Category[];
@@ -71,6 +88,7 @@ export const useApp = create<AppState>((set, get) => ({
   ready: false,
   version: "",
   dataDir: "",
+  capabilities: DEFAULT_CAPABILITIES,
   items: {},
   progress: {},
   categories: [],
@@ -97,12 +115,14 @@ export const useApp = create<AppState>((set, get) => ({
     if (get().ready) return;
     const [boot, native]: [Bootstrap, boolean] = await Promise.all([api.bootstrap(), api.nativeMaterial().catch(() => true)]);
     nativeMaterial = native;
+    const capabilities = boot.capabilities ?? DEFAULT_CAPABILITIES;
     const items: Record<string, DownloadItem> = {};
     for (const i of boot.items) items[i.id] = i;
     set({
       ready: true,
       version: boot.version,
       dataDir: boot.dataDir,
+      capabilities,
       items,
       categories: boot.categories,
       queues: boot.queues,
@@ -224,6 +244,15 @@ export function handleEvent(e: CoreEvent) {
         api.grabberProjects().then((grabberProjects) => useApp.setState({ grabberProjects }));
       }
       break;
+    case "captureRequested":
+      if (!inTauri && isMobileViewport()) useMobileNav.getState().pushRoute({ name: "capture", id: e.payload.id });
+      break;
+    case "batchRequested":
+      if (!inTauri && isMobileViewport()) useMobileNav.getState().pushRoute({ name: "batch", id: e.payload.id });
+      break;
+    case "videoRequested":
+      if (!inTauri && isMobileViewport()) useMobileNav.getState().pushRoute({ name: "video", id: e.payload.id });
+      break;
     default:
       break;
   }
@@ -242,6 +271,10 @@ let frameSet = false;
 export function applyAppearance(s: Settings) {
   const root = document.documentElement;
   const a = s.appearance;
+  const isAndroid = IS_ANDROID || useApp.getState().capabilities.isAndroid;
+  const isMobile = isAndroid || isMobileViewport();
+  root.dataset.android = isAndroid ? "1" : "0";
+  root.dataset.mobile = isMobile ? "1" : "0";
   const systemDark = window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? true;
   const theme = a.theme === "system" ? (systemDark ? "dark" : "light") : a.theme;
   root.dataset.theme = theme;
@@ -263,7 +296,7 @@ export function applyAppearance(s: Settings) {
     root.classList.toggle("system-frame", !!a.systemTitleBar);
     frameSet = true;
   }
-  applyZoom(uiZoom(s));
+  if (!isAndroid) applyZoom(uiZoom(s));
 }
 
 /** Motion is reduced: by the setting, by the system's when Prism follows it, or by lightweight mode. */

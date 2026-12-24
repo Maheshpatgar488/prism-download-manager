@@ -35,7 +35,8 @@ import {
 } from "../lib/send";
 import { useApp } from "../lib/store";
 import { attempt, toast } from "../lib/ui";
-import { copyText, pickFolder, readClipboardText, win } from "../lib/win";
+import { copyText, pickFiles, pickFolder, readClipboardText, win } from "../lib/win";
+import { IS_ANDROID } from "../lib/platform";
 import "../styles/send.css";
 
 /** What the window was opened with: files to send (from the list's menu, or dropped on Prism). */
@@ -47,6 +48,7 @@ type Staged = PathInfo & { key: string };
 
 /** Files and folders from the system's picker. */
 async function choose(folder: boolean): Promise<string[]> {
+  if (IS_ANDROID) return folder ? [] : pickFiles(["*/*"]);
   if (!inTauri) return folder ? ["C:\\Users\\you\\Pictures\\Trip"] : ["C:\\Users\\you\\Downloads\\report.pdf"];
   const { open } = await import("@tauri-apps/plugin-dialog");
   const r = await open({ multiple: true, directory: folder });
@@ -324,9 +326,11 @@ export default function SendWindow({ route }: { route: SendRoute }) {
                     <button type="button" className="btn btn--sm" onClick={() => void choose(false).then(stage)}>
                       <Icon name="file" size={14} /> {t("Files…")}
                     </button>
-                    <button type="button" className="btn btn--sm" onClick={() => void choose(true).then(stage)}>
-                      <Icon name="folder" size={14} /> {t("Folder…")}
-                    </button>
+                    {!IS_ANDROID && (
+                      <button type="button" className="btn btn--sm" onClick={() => void choose(true).then(stage)}>
+                        <Icon name="folder" size={14} /> {t("Folder…")}
+                      </button>
+                    )}
                     <button type="button" className="btn btn--sm" onClick={() => setPicking(true)}>
                       <Icon name="download" size={14} /> {t("From downloads…")}
                     </button>
@@ -359,9 +363,11 @@ export default function SendWindow({ route }: { route: SendRoute }) {
                     <button type="button" className="btn btn--ghost btn--sm" onClick={() => void choose(false).then(stage)}>
                       <Icon name="plus" size={14} /> {t("Files…")}
                     </button>
-                    <button type="button" className="btn btn--ghost btn--sm" onClick={() => void choose(true).then(stage)}>
-                      <Icon name="folder" size={14} /> {t("Folder…")}
-                    </button>
+                    {!IS_ANDROID && (
+                      <button type="button" className="btn btn--ghost btn--sm" onClick={() => void choose(true).then(stage)}>
+                        <Icon name="folder" size={14} /> {t("Folder…")}
+                      </button>
+                    )}
                     <button type="button" className="btn btn--ghost btn--sm" onClick={() => setPicking(true)}>
                       <Icon name="download" size={14} /> {t("From downloads…")}
                     </button>
@@ -1079,6 +1085,7 @@ function SettingsDialog({
   onChanged: (s: Awaited<ReturnType<typeof send.start>>) => void;
 }) {
   const settings = useApp((s) => s.settings?.send);
+  const scopedStorage = useApp((s) => s.capabilities.scopedStorage);
   const [pin, setPin] = useState(settings?.pin ?? "");
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -1101,24 +1108,28 @@ function SettingsDialog({
           <div>
             <b>{t("Received files go to")}</b>
             <small className="ellipsis" title={folder}>
-              {folder}
+              {scopedStorage ? t("Downloads/Prism") : folder}
             </small>
           </div>
-          <button
-            type="button"
-            className="btn btn--sm"
-            onClick={() =>
-              void pickFolder(folder).then((dir) => {
-                if (dir) void update({ folder: dir });
-              })
-            }
-          >
-            {t("Change…")}
-          </button>
-          {settings?.folder && (
-            <button type="button" className="btn btn--ghost btn--sm" onClick={() => void update({ folder: "" })}>
-              {t("Reset")}
-            </button>
+          {!scopedStorage && (
+            <>
+              <button
+                type="button"
+                className="btn btn--sm"
+                onClick={() =>
+                  void pickFolder(folder).then((dir) => {
+                    if (dir) void update({ folder: dir });
+                  })
+                }
+              >
+                {t("Change…")}
+              </button>
+              {settings?.folder && (
+                <button type="button" className="btn btn--ghost btn--sm" onClick={() => void update({ folder: "" })}>
+                  {t("Reset")}
+                </button>
+              )}
+            </>
           )}
         </div>
         <div className="sset__row">

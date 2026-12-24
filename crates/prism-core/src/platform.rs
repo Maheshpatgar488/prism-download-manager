@@ -297,11 +297,72 @@ mod imp {
     }
 }
 
+#[cfg(target_os = "android")]
+mod imp {
+    use super::*;
+
+    pub fn power(_action: PowerAction) -> PResult<()> {
+        Err(PlatformError::Unsupported)
+    }
+
+    pub fn set_keep_awake(_on: bool) {
+        // Android wake locks / foreground notification lifecycle are managed by PrismDownloadService.
+    }
+
+    pub fn schedule_wake(_unix_secs: i64) -> PResult<()> {
+        Err(PlatformError::Unsupported)
+    }
+}
+
+/// Runtime capability flags reported in [`crate::manager::Bootstrap`] so the UI hides
+/// desktop-only or unavailable features cleanly on Android.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct PlatformCapabilities {
+    pub is_android: bool,
+    pub video_tools: bool,
+    pub media_ffmpeg: bool,
+    pub clipboard_monitor: bool,
+    pub browser_ipc: bool,
+    pub power_actions: bool,
+    pub autostart: bool,
+    pub rar_extract: bool,
+    pub scoped_storage: bool,
+    pub in_app_updater: bool,
+}
+
+impl PlatformCapabilities {
+    pub fn current() -> Self {
+        let is_android = cfg!(target_os = "android");
+        Self {
+            is_android,
+            video_tools: !is_android,
+            media_ffmpeg: !is_android,
+            clipboard_monitor: !is_android,
+            browser_ipc: !is_android,
+            power_actions: !is_android,
+            autostart: !is_android,
+            rar_extract: !is_android,
+            scoped_storage: is_android,
+            in_app_updater: !is_android,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
     fn free_space_of_temp_dir() {
         let space = super::available_space(&std::env::temp_dir().join("does/not/exist"));
         assert!(space.unwrap_or(0) > 0);
+    }
+
+    #[test]
+    fn capabilities_reflect_target_os() {
+        let caps = super::PlatformCapabilities::current();
+        assert_eq!(caps.is_android, cfg!(target_os = "android"));
+        assert_eq!(caps.scoped_storage, cfg!(target_os = "android"));
+        assert_eq!(caps.video_tools, !cfg!(target_os = "android"));
+        assert_eq!(caps.in_app_updater, !cfg!(target_os = "android"));
     }
 }

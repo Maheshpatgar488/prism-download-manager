@@ -406,6 +406,7 @@ impl Core {
             resume: None,
             media: n.media.clone(),
             pinned: false,
+            extra_files: Vec::new(),
         }
     }
 

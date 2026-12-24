@@ -35,8 +35,9 @@ import {
   type ToolsTab,
 } from "../lib/media";
 import { attempt } from "../lib/ui";
-import { win } from "../lib/win";
-import { showInFolderLabel } from "../lib/platform";
+import { pickFiles, win } from "../lib/win";
+import { IS_ANDROID, showInFolderLabel } from "../lib/platform";
+import { useApp } from "../lib/store";
 
 type Choice = MediaTarget | "zip";
 
@@ -63,6 +64,7 @@ function remember(patch: Record<string, unknown>) {
 const PICK_EXTENSIONS = ["jpg", "jpeg", "png", "webp", "heic", "heif", "avif", "gif", "bmp", "tif", "tiff", "mp3", "m4a", "aac", "flac", "wav", "ogg", "opus", "wma", "mp4", "m4v", "mkv", "webm", "mov", "avi", "wmv", "ts"];
 
 async function chooseFiles(input: HTMLInputElement | null): Promise<string[]> {
+  if (IS_ANDROID) return pickFiles(["*/*"]);
   if (inTauri) {
     const { open } = await import("@tauri-apps/plugin-dialog");
     const r = await open({
@@ -88,8 +90,10 @@ const demoPath = (name: string) => `C:\\Users\\you\\Downloads\\${name}`;
  * Prism when the window closes.
  */
 export default function ToolsWindow({ request }: { request: ToolsRequest }) {
+  const mediaFfmpeg = useApp((s) => s.capabilities.mediaFfmpeg);
   const saved = useMemo(remembered, []);
-  const [tab, setTab] = useState<ToolsTab>(request.tab);
+  const [rawTab, setTab] = useState<ToolsTab>(request.tab);
+  const tab: ToolsTab = mediaFfmpeg ? rawTab : "convert";
   const [files, setFiles] = useState<MediaFile[]>([]);
   const [reading, setReading] = useState<string[]>([]);
   const [choice, setChoice] = useState<Choice | null>(null);
@@ -144,7 +148,7 @@ export default function ToolsWindow({ request }: { request: ToolsRequest }) {
   // Jobs (also those started from the list's menu) and the converter's first download.
   useEffect(() => {
     void api.mediaJobs().then(setJobs, () => undefined);
-    void api.toolStatus().then((s) => setFfmpegMissing(!s.ffmpeg?.path || !s.ffprobe?.path), () => undefined);
+    if (mediaFfmpeg) void api.toolStatus().then((s) => setFfmpegMissing(!s.ffmpeg?.path || !s.ffprobe?.path), () => undefined);
     let off: (() => void) | undefined;
     let gone = false;
     void onCoreEvent((e) => {
@@ -164,7 +168,7 @@ export default function ToolsWindow({ request }: { request: ToolsRequest }) {
       gone = true;
       off?.();
     };
-  }, []);
+  }, [mediaFfmpeg]);
 
   // Files dropped on the window: Tauri hands over their paths (the browser preview only names).
   useEffect(() => {
@@ -193,8 +197,12 @@ export default function ToolsWindow({ request }: { request: ToolsRequest }) {
   // ---- convert ----------------------------------------------------------------------------
   const usable = files.filter((f) => !f.problem);
   const kinds = new Set(usable.map((f) => f.kind));
-  const targets: MediaTarget[] = usable.length ? usable[0].targets.filter((x) => usable.every((f) => f.targets.includes(x))) : [];
-  const choices: Choice[] = [...targets, ...(files.length > 1 || (files.length === 1 && !targets.length && !reading.length) ? (["zip"] as const) : [])];
+  const targets: MediaTarget[] = mediaFfmpeg && usable.length ? usable[0].targets.filter((x) => usable.every((f) => f.targets.includes(x))) : [];
+  const choices: Choice[] = mediaFfmpeg
+    ? [...targets, ...(files.length > 1 || (files.length === 1 && !targets.length && !reading.length) ? (["zip"] as const) : [])]
+    : files.length > 0
+      ? ["zip"]
+      : [];
   const fromKind = kinds.size === 1 ? [...kinds][0] : "other";
   const gifTooLong = usable.some((f) => (f.duration ?? 0) > GIF_MAX_SECONDS);
 
@@ -244,7 +252,7 @@ export default function ToolsWindow({ request }: { request: ToolsRequest }) {
   };
 
   return (
-    <WindowFrame kind="tools" title={t("Tools")} icon={<Icon name={tab === "convert" ? "convert" : "shrink"} size={17} className="text-accent" />} className="toolswin" minimizable>
+    <WindowFrame kind="tools" title={mediaFfmpeg ? t("Tools") : t("Pack into ZIP")} icon={<Icon name={mediaFfmpeg ? (tab === "convert" ? "convert" : "shrink") : "compressed"} size={17} className="text-accent" />} className="toolswin" minimizable>
       <div
         className={`wbody tools${over ? " is-over" : ""}`}
         onDragOver={(e) => {
@@ -260,17 +268,19 @@ export default function ToolsWindow({ request }: { request: ToolsRequest }) {
           void add(Array.from(e.dataTransfer.files).map((f) => demoPath(f.name)));
         }}
       >
-        <div className="tools__tabs">
-          <Segmented
-            label={t("Tool")}
-            value={tab}
-            onChange={setTab}
-            options={[
-              { value: "convert", label: (<><Icon name="convert" size={15} /> {t("Convert")}</>) },
-              { value: "shrink", label: (<><Icon name="shrink" size={15} /> {t("Make smaller")}</>) },
-            ]}
-          />
-        </div>
+        {mediaFfmpeg && (
+          <div className="tools__tabs">
+            <Segmented
+              label={t("Tool")}
+              value={tab}
+              onChange={setTab}
+              options={[
+                { value: "convert", label: (<><Icon name="convert" size={15} /> {t("Convert")}</>) },
+                { value: "shrink", label: (<><Icon name="shrink" size={15} /> {t("Make smaller")}</>) },
+              ]}
+            />
+          </div>
+        )}
 
         {fetching && (
           <div className="banner banner--info tools__fetch" role="status">
@@ -286,10 +296,16 @@ export default function ToolsWindow({ request }: { request: ToolsRequest }) {
         {files.length === 0 && reading.length === 0 ? (
           <button type="button" className={`tdrop${over ? " is-over" : ""}`} onClick={() => void pick()}>
             <span className="tdrop__icon">
-              <Icon name={tab === "convert" ? "convert" : "shrink"} size={26} />
+              <Icon name={mediaFfmpeg ? (tab === "convert" ? "convert" : "shrink") : "compressed"} size={26} />
             </span>
-            <b>{t("Drop pictures, music or videos here")}</b>
-            <span className="t-small text-tertiary">{tab === "convert" ? t("Or choose files. Several at once get the same format.") : t("Or choose files. Prism fits each one under the size you pick.")}</span>
+            <b>{mediaFfmpeg ? t("Drop pictures, music or videos here") : t("Choose files to pack into a ZIP")}</b>
+            <span className="t-small text-tertiary">
+              {mediaFfmpeg
+                ? tab === "convert"
+                  ? t("Or choose files. Several at once get the same format.")
+                  : t("Or choose files. Prism fits each one under the size you pick.")
+                : t("Pick one or more files from device storage. The ZIP goes into Downloads/Prism.")}
+            </span>
             <span className="btn btn--sm">
               <Icon name="folder-open" size={14} /> {t("Choose files…")}
             </span>
@@ -491,7 +507,7 @@ export default function ToolsWindow({ request }: { request: ToolsRequest }) {
       </div>
 
       <footer className="dialog__footer">
-        {ffmpegMissing && !fetching && <span className="t-small text-tertiary tools__note">{t("The first time, Prism downloads the converter (FFmpeg).")}</span>}
+        {mediaFfmpeg && ffmpegMissing && !fetching && <span className="t-small text-tertiary tools__note">{t("The first time, Prism downloads the converter (FFmpeg).")}</span>}
         <span className="spacer" />
         <button type="button" className="btn btn--ghost" onClick={() => void win.close()}>
           {t("Close")}

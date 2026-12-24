@@ -61,6 +61,8 @@ export interface DownloadItem {
   mirrors: string[];
   grabberProject?: string | null;
   media?: MediaInfo | null;
+  /** Sidecar files produced alongside the download (for example unmuxed HLS/DASH audio). */
+  extraFiles?: string[];
   /** How it was fetched; also what became of its archive (`archive`, #339) and the download
    * window's "Open when finished" (`openWhenFinished`, #391). */
   request?: { archive?: ArchiveNote; openWhenFinished?: boolean } | null;
@@ -519,6 +521,19 @@ export interface Statistics {
   total: StatTotal;
 }
 
+export interface PlatformCapabilities {
+  isAndroid: boolean;
+  videoTools: boolean;
+  mediaFfmpeg: boolean;
+  clipboardMonitor: boolean;
+  browserIpc: boolean;
+  powerActions: boolean;
+  autostart: boolean;
+  rarExtract: boolean;
+  scopedStorage: boolean;
+  inAppUpdater: boolean;
+}
+
 export interface Bootstrap {
   version: string;
   items: DownloadItem[];
@@ -528,6 +543,7 @@ export interface Bootstrap {
   grabberProjects: GrabberProject[];
   dataDir: string;
   captures: CaptureInfo[];
+  capabilities?: PlatformCapabilities;
 }
 
 export type CoreEvent =

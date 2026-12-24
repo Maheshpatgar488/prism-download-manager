@@ -277,6 +277,7 @@ export const api = {
   updateItem: (id: string, patch: ItemPatch) => invoke<DownloadItem>("update_item", { id, patch }),
   itemDetails: (id: string) => invoke<ItemDetails | null>("item_details", { id }),
   openItem: (id: string) => invoke<void>("open_item", { id }),
+  shareItem: (id: string) => invoke<void>("share_item", { id }),
   revealItem: (id: string) => invoke<void>("reveal_item", { id }),
   startFileDrag: (id: string) => invoke<void>("start_file_drag", { id }),
   /** Same, for the finished files among `ids` (dragging out of the main list). */
@@ -354,6 +355,11 @@ export const api = {
   setAutostart: (enabled: boolean) => invoke<boolean>("set_autostart", { enabled }),
   quit: () => invoke<void>("quit_app"),
   freeSpace: (path: string) => invoke<number | null>("free_space", { path }),
+  androidPickFiles: (multiple = false, mimeTypes: string[] = ["*/*"]) =>
+    invoke<string[]>("android_pick_files", { multiple, mimeTypes }),
+  androidRequestNotifications: () => invoke<boolean>("android_request_notifications"),
+  androidCheckNotifications: () => invoke<boolean>("android_check_notifications"),
+  androidTakeIntent: () => invoke<void>("android_take_intent"),
 };
 
 export interface ToolInfo {

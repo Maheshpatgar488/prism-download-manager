@@ -170,6 +170,9 @@ pub struct DownloadItem {
     /// Kept in the list: "Remove completed" leaves it (#217).
     #[serde(default)]
     pub pinned: bool,
+    /// Sidecar files produced alongside the primary download (for example unmuxed HLS/DASH audio on Android).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub extra_files: Vec<PathBuf>,
 }
 
 impl DownloadItem {

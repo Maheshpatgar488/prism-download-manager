@@ -3,6 +3,8 @@ import { type ReactNode, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "../design/icons";
 import { t } from "../lib/i18n";
+import { useIsMobileLayout } from "../lib/mobileNav";
+import { MobileBottomSheet } from "./mobile/MobileBottomSheet";
 
 interface Props {
   open: boolean;
@@ -22,10 +24,11 @@ interface Props {
 
 /** In-window modal: glass panel over a scrim, Esc / scrim click closes, focus is contained. */
 export function Modal({ open, onClose, title, icon, width = 480, height, footer, children, variant = "dialog", className, initialFocus }: Props) {
+  const mobile = useIsMobileLayout();
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || mobile) return;
     const prev = document.activeElement as HTMLElement | null;
     const timer = window.setTimeout(() => {
       const el = ref.current;
@@ -39,7 +42,23 @@ export function Modal({ open, onClose, title, icon, width = 480, height, footer,
       window.clearTimeout(timer);
       prev?.focus?.();
     };
-  }, [open, initialFocus, variant]);
+  }, [open, mobile, initialFocus, variant]);
+
+  if (mobile) {
+    return (
+      <MobileBottomSheet
+        open={open}
+        onClose={onClose}
+        title={title}
+        icon={icon}
+        footer={footer}
+        fullHeight={variant === "sheet"}
+        className={className}
+      >
+        {children}
+      </MobileBottomSheet>
+    );
+  }
 
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === "Escape") {

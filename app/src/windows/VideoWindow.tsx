@@ -354,7 +354,11 @@ export default function VideoWindow({ id }: { id: string }) {
             <Icon name="warning" size={16} />
             <div>
               <b>{t("Couldn’t read this page’s formats")}</b>
-              <div className="t-small">{error}</div>
+              <div className="t-small">
+                {!useApp.getState().capabilities.videoTools
+                  ? t("Video site extraction (yt-dlp/FFmpeg) is unavailable on Android in this release. Direct video URLs, HLS (.m3u8), and DASH (.mpd) streams still download directly.")
+                  : error}
+              </div>
             </div>
           </div>
         )}
@@ -436,10 +440,14 @@ export default function VideoWindow({ id }: { id: string }) {
               </span>
               <div className="withbtn">
                 <TextField value={dir} onChange={setDir} label={t("Save folder")} placeholder={format === "audio" ? t("Music folder (default)") : t("Video folder (default)")} />
-                <button type="button" className="btn" onClick={async () => setDir((await pickFolder(dir)) ?? dir)}>
-                  {t("Browse…")}
-                </button>
-                <RecentDirs current={dir} onPick={setDir} />
+                {!useApp.getState().capabilities.scopedStorage && (
+                  <>
+                    <button type="button" className="btn" onClick={async () => setDir((await pickFolder(dir)) ?? dir)}>
+                      {t("Browse…")}
+                    </button>
+                    <RecentDirs current={dir} onPick={setDir} />
+                  </>
+                )}
               </div>
             </div>
             {probe.kind === "video" && (

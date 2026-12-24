@@ -54,6 +54,7 @@ pub struct ClipboardMonitor {
 
 impl ClipboardMonitor {
     /// Spawn the poller. `extensions` is re-read on every change so settings apply live.
+    #[cfg(not(target_os = "android"))]
     pub fn spawn<E, F>(extensions: E, on_urls: F) -> Self
     where
         E: Fn() -> Option<Vec<String>> + Send + 'static,
@@ -103,6 +104,17 @@ impl ClipboardMonitor {
             .expect("spawn clipboard thread");
         Self { stop }
     }
+
+    #[cfg(target_os = "android")]
+    pub fn spawn<E, F>(_extensions: E, _on_urls: F) -> Self
+    where
+        E: Fn() -> Option<Vec<String>> + Send + 'static,
+        F: Fn(Vec<String>) + Send + 'static,
+    {
+        Self {
+            stop: Arc::new(AtomicBool::new(false)),
+        }
+    }
 }
 
 /// A counter the OS bumps on every clipboard change (`None`: not available, read every time).
@@ -120,7 +132,7 @@ fn change_stamp() -> Option<i64> {
     Some(unsafe { pb.changeCount() } as i64)
 }
 
-#[cfg(not(any(windows, target_os = "macos")))]
+#[cfg(not(any(windows, target_os = "macos", target_os = "android")))]
 fn change_stamp() -> Option<i64> {
     None
 }
@@ -154,7 +166,7 @@ fn is_concealed() -> bool {
     })
 }
 
-#[cfg(not(any(windows, target_os = "macos")))]
+#[cfg(not(any(windows, target_os = "macos", target_os = "android")))]
 fn is_concealed() -> bool {
     false
 }

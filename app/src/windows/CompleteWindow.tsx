@@ -13,10 +13,11 @@ import { useApp } from "../lib/store";
 import { mediaPath } from "../lib/tools";
 import { attempt, toast } from "../lib/ui";
 import { copyText, win } from "../lib/win";
-import { IS_MAC } from "../lib/platform";
+import { CAN_DRAG_OUT, showInFolderLabel } from "../lib/platform";
 
 export default function CompleteWindow({ id }: { id: string }) {
   const item = useApp((s) => s.items[id]);
+  const capabilities = useApp((s) => s.capabilities);
   const [dontShow, setDontShow] = useState(false);
 
   const close = async () => {
@@ -31,14 +32,11 @@ export default function CompleteWindow({ id }: { id: string }) {
   const took = item?.finishedAt && item.lastTryAt ? (item.finishedAt - item.lastTryAt) / 1000 : null;
   const size = item?.size ?? item?.downloaded ?? 0;
   const path = item ? fullPath(item.saveDir, item.fileName) : "";
-  const media = mediaPath(item);
-  const archive = isExtractable(item);
+  const media = capabilities.mediaFfmpeg ? mediaPath(item) : null;
+  const archive = isExtractable(item, capabilities.rarExtract);
 
-  // Native drag-out: the webview starts an HTML drag, we cancel it and hand the
-  // still-pressed mouse to the OS with the real file, so it drops into WhatsApp,
-  // a mail, Explorer… exactly like dragging it from a folder.
-  // Windows and macOS: Linux has no drag-out yet (the command says so), so nothing to grab there.
-  const canDrag = !!item && item.status === "completed" && !/Linux/i.test(navigator.userAgent);
+  // Native drag-out: Windows and macOS only (Linux and Android excluded).
+  const canDrag = !!item && item.status === "completed" && CAN_DRAG_OUT;
   const onDragStart = (e: React.DragEvent) => {
     e.preventDefault();
     if (canDrag) void attempt(api.startFileDrag(id), t("Could not drag the file"));
@@ -100,8 +98,13 @@ export default function CompleteWindow({ id }: { id: string }) {
         >
           <Icon name="copy" size={15} />
         </button>
+        {capabilities.scopedStorage && (
+          <button type="button" className="btn" disabled={!item} onClick={() => void run(api.shareItem(id), t("Could not share the file"))}>
+            <Icon name="external" size={15} /> {t("Share")}
+          </button>
+        )}
         <button type="button" className="btn" disabled={!item} onClick={() => void run(api.revealItem(id), t("Could not open the folder"))}>
-          <Icon name="folder-open" size={15} /> {IS_MAC ? t("Show in Finder") : t("Open folder")}
+          <Icon name="folder-open" size={15} /> {showInFolderLabel()}
         </button>
         <button type="button" className="btn btn--primary" autoFocus disabled={!item} onClick={() => void run(api.openItem(id), t("Could not open the file"))}>
           <Icon name="open-file" size={15} /> {t("Open")}

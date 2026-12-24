@@ -8,6 +8,7 @@ import "./styles/main.css";
 import "./styles/windows.css";
 import "./styles/sheets.css";
 import "./styles/guide.css";
+import "./styles/mobile.css";
 import { App } from "./App";
 
 const NOT_TEXT = new Set(["button", "checkbox", "color", "file", "hidden", "image", "radio", "range", "reset", "submit"]);

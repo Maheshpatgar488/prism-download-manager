@@ -1,0 +1,152 @@
+name: Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["android*"]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+permissions:
+  contents: read
+
+jobs:
+  build-android:
+    name: Build Android APK
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+          targets: aarch64-linux-android
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Configure Java 17 & Android SDK/NDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          JAVA_HOME="${JAVA_HOME_17_X64:-/usr/lib/jvm/temurin-17-jdk-amd64}"
+          echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME/bin" >> "$GITHUB_PATH"
+
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+
+          SDKMANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "$SDK/cmdline-tools" -name sdkmanager -type f | head -n 1)"
+          fi
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platforms;android-35" "platforms;android-36" "build-tools;35.0.0" "ndk;27.2.12479018"
+
+          NDK="$SDK/ndk/27.2.12479018"
+          echo "NDK_HOME=$NDK" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$NDK" >> "$GITHUB_ENV"
+
+      - name: Install frontend dependencies & verify app
+        run: |
+          npm ci --prefix app
+          npm run typecheck --prefix app
+          npm test --prefix app
+
+      - name: Prepare Tauri Android project & build debug APK
+        working-directory: app
+        shell: bash
+        run: |
+          set -euo pipefail
+          CUSTOM="$(mktemp -d)"
+          cp -R src-tauri/gen/android "$CUSTOM/android"
+          rm -rf src-tauri/gen/android
+
+          npx tauri android init --ci --config src-tauri/tauri.android.conf.json
+
+          # Overlay custom Kotlin host, AndroidManifest, icons, XML resources, and Gradle properties
+          rm -rf src-tauri/gen/android/app/src/main
+          cp -R "$CUSTOM/android/app/src/main" src-tauri/gen/android/app/src/main
+          cp "$CUSTOM/android/app/proguard-rules.pro" src-tauri/gen/android/app/proguard-rules.pro
+          cp "$CUSTOM/android/app/tauri.properties" src-tauri/gen/android/app/tauri.properties
+          cp "$CUSTOM/android/gradle.properties" src-tauri/gen/android/gradle.properties
+
+          # Preserve Tauri CLI generated buildSrc/gradlew/tauri.*.gradle* while keeping our custom build.gradle.kts tweaks
+          python3 - << 'PY'
+          import pathlib
+          import textwrap
+
+          root_gradle = pathlib.Path("src-tauri/gen/android/build.gradle.kts")
+          txt = root_gradle.read_text(encoding="utf-8")
+          rustls_repo = "https://github.com/rustls/rustls-platform-verifier/raw/maven-archive/android-release-support/maven/"
+          if rustls_repo not in txt:
+              assert "mavenCentral()" in txt, "mavenCentral() missing in root build.gradle.kts"
+              txt = txt.replace(
+                  "mavenCentral()",
+                  f'mavenCentral()\n        maven {{ url = uri("{rustls_repo}") }}',
+              )
+              root_gradle.write_text(txt, encoding="utf-8")
+
+          app_gradle = pathlib.Path("src-tauri/gen/android/app/build.gradle.kts")
+          app_txt = app_gradle.read_text(encoding="utf-8")
+          rustls_block = textwrap.dedent(
+              r"""
+              abstract class RustlsVersion : org.gradle.api.provider.ValueSource<String, RustlsVersion.Params> {
+                  interface Params : org.gradle.api.provider.ValueSourceParameters {
+                      val lockFile: org.gradle.api.file.RegularFileProperty
+                  }
+                  companion object { const val CRATE_NAME = "rustls-platform-verifier-android" }
+                  override fun obtain(): String {
+                      val version = parameters.lockFile.get().asFile.readLines().let { lines ->
+                          val idx = lines.indexOfFirst { it.trim() == "name = \"$CRATE_NAME\"" }
+                          if (idx < 0) null else lines.drop(idx + 1).firstOrNull { it.trimStart().startsWith("version = ") }?.substringAfter('"', "")?.substringBefore('"', "")?.takeIf { it.isNotEmpty() }
+                      }
+                      return version ?: error("$CRATE_NAME not found in Cargo.lock")
+                  }
+              }
+              val rustlsPlatformVerifierVersion = providers.of(RustlsVersion::class.java) {
+                  parameters.lockFile.set(layout.projectDirectory.file("../../../../../Cargo.lock"))
+              }
+              configurations.configureEach {
+                  resolutionStrategy.eachDependency {
+                      if (requested.group == "org.rustls" && requested.name == "rustls-platform-verifier") {
+                          useVersion(rustlsPlatformVerifierVersion.get())
+                      }
+                  }
+              }
+              """
+          ).strip() + "\n\n"
+          if "RustlsVersion" not in app_txt:
+              if "dependencies {" in app_txt:
+                  app_txt = app_txt.replace("dependencies {", rustls_block + "dependencies {", 1)
+              else:
+                  app_txt = app_txt.rstrip() + "\n\n" + rustls_block
+
+          for dep in [
+              'implementation("com.google.android.material:material:1.12.0")',
+              'implementation("org.rustls:rustls-platform-verifier")',
+          ]:
+              if dep not in app_txt:
+                  assert "dependencies {" in app_txt, "dependencies block missing in app/build.gradle.kts"
+                  app_txt = app_txt.replace("dependencies {", f"dependencies {{\n    {dep}", 1)
+          app_gradle.write_text(app_txt, encoding="utf-8")
+          PY
+
+          npx tauri android build --apk --debug --target aarch64 --config src-tauri/tauri.android.conf.json
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: prism-android-debug-apk
+          path: app/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error

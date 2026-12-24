@@ -170,10 +170,14 @@ export default function BatchWindow({ id }: { id: string }) {
         <span className="field__label">{t("Save to")}</span>
         <div className="withbtn">
           <TextField value={dir} onChange={setDir} icon="folder" label={t("Save folder")} placeholder={t("Category folders (default)")} />
-          <button type="button" className="btn" onClick={async () => setDir((await pickFolder(dir)) ?? dir)}>
-            {t("Browse…")}
-          </button>
-          <RecentDirs current={dir} onPick={setDir} />
+          {!useApp.getState().capabilities.scopedStorage && (
+            <>
+              <button type="button" className="btn" onClick={async () => setDir((await pickFolder(dir)) ?? dir)}>
+                {t("Browse…")}
+              </button>
+              <RecentDirs current={dir} onPick={setDir} />
+            </>
+          )}
         </div>
       </div>
       <footer className="dialog__footer">

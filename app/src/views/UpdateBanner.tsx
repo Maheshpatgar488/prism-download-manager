@@ -83,14 +83,17 @@ async function install() {
 
 /** "Prism x.y.z is ready — Restart & update" bar above the download list. */
 export function UpdateBanner() {
+  const inAppUpdater = useApp((s) => s.capabilities.inAppUpdater);
   const enabled = useApp((s) => s.settings?.general.checkUpdates ?? true);
   const { info, later, phase, progress } = useUpdate();
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!inAppUpdater || !enabled) return;
     // 5 s after start, every hour, and on coming back to the window after 30 min.
     return scheduleUpdateChecks(() => void checkForUpdates(), () => lastCheckAt, windowEnv);
-  }, [enabled]);
+  }, [inAppUpdater, enabled]);
+
+  if (!inAppUpdater) return null;
 
   const show = !!info && later !== info.version;
   const busy = phase !== "idle";

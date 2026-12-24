@@ -1,0 +1,26 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "app": {
+    "macOSPrivateApi": false,
+    "windows": [
+      {
+        "label": "main",
+        "title": "Prism",
+        "url": "index.html",
+        "decorations": true,
+        "transparent": false,
+        "visible": true
+      }
+    ]
+  },
+  "bundle": {
+    "android": {
+      "minSdkVersion": 24
+    },
+    "externalBin": [],
+    "resources": null
+  },
+  "plugins": {
+    "updater": null
+  }
+}

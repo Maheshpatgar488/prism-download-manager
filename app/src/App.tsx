@@ -4,10 +4,12 @@ import { MenuHost } from "./components/MenuHost";
 import { ToastHost } from "./components/ToastHost";
 import { TooltipHost } from "./components/TooltipHost";
 import { setCalendar, setLanguage, t } from "./lib/i18n";
+import { type OpenRoutePayload, useIsMobileLayout, useMobileNav } from "./lib/mobileNav";
+import { IS_ANDROID } from "./lib/platform";
 import { applyPreviewParams } from "./lib/previewParams";
 import { type Route, parseRoute } from "./lib/route";
 import { patchSettings } from "./lib/actions";
-import { api } from "./lib/api";
+import { api, onAppEvent } from "./lib/api";
 import { watchAsleep } from "./lib/asleep";
 import { useApp } from "./lib/store";
 import { attempt } from "./lib/ui";
@@ -92,6 +94,8 @@ function useZoomKeys() {
 export function App() {
   const [route, setRoute] = useState(() => parseRoute(location.hash));
   const ready = useApp((s) => s.ready);
+  const mobile = useIsMobileLayout();
+  const mobileStack = useMobileNav((s) => s.stack);
   // Lightweight mode (#396) reduces motion too.
   const reduced = useApp((s) => (s.settings?.appearance.lightweight ? "reduced" : s.settings?.appearance.motion));
   // Set before the views render; changing the language or calendar remounts them in the new one.
@@ -111,6 +115,37 @@ export function App() {
     document.documentElement.dataset.window = route.name;
   }, [route.name]);
 
+  // Single-WebView mobile routing: Android emits open-route / close-route to "main".
+  useEffect(() => {
+    if (route.name !== "main" || (!IS_ANDROID && !mobile)) return;
+    let gone = false;
+    let offOpen: (() => void) | undefined;
+    let offClose: (() => void) | undefined;
+    void onAppEvent<OpenRoutePayload>("open-route", (payload) => {
+      useMobileNav.getState().openPayload(payload);
+    }).then((u) => (gone ? u() : (offOpen = u)));
+    void onAppEvent<{ kind: string }>("close-route", (payload) => {
+      if (payload?.kind) useMobileNav.getState().closeRouteKind(payload.kind as Route["name"]);
+    }).then((u) => (gone ? u() : (offClose = u)));
+    return () => {
+      gone = true;
+      offOpen?.();
+      offClose?.();
+    };
+  }, [route.name, mobile]);
+
+  // Consume deep links, magnets, .torrent files, or share intents delivered to PrismActivity on Android.
+  useEffect(() => {
+    if (!IS_ANDROID || !ready || route.name !== "main") return;
+    const take = () => void api.androidTakeIntent().catch(() => {});
+    take();
+    const onVis = () => {
+      if (document.visibilityState === "visible") take();
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, [ready, route.name]);
+
   // The tray menu and notifications follow the language the main window uses.
   useEffect(() => {
     if (ready && route.name === "main") void api.setUiLanguage(lang).catch(() => {});
@@ -121,6 +156,12 @@ export function App() {
       {ready && (
         <Suspense fallback={null}>
           <View key={`${lang}-${cal}`} route={route} />
+          {route.name === "main" &&
+            mobileStack.map((r, i) => (
+              <Suspense key={`${r.name}-${"id" in r ? r.id : "source" in r ? r.source : i}`} fallback={null}>
+                <View route={r} />
+              </Suspense>
+            ))}
         </Suspense>
       )}
       <TooltipHost />

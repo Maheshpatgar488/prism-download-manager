@@ -232,26 +232,30 @@ export default function CaptureWindow({ id }: { id: string }) {
                 icon="folder"
                 label={t("Save folder")}
               />
-              <button
-                type="button"
-                className="btn"
-                onClick={async () => {
-                  const p = await pickFolder(dir);
-                  if (p) {
-                    touched.current.dir = true;
-                    setDir(p);
-                  }
-                }}
-              >
-                {t("Browse…")}
-              </button>
-              <RecentDirs
-                current={dir}
-                onPick={(d) => {
-                  touched.current.dir = true;
-                  setDir(d);
-                }}
-              />
+              {!useApp.getState().capabilities.scopedStorage && (
+                <>
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={async () => {
+                      const p = await pickFolder(dir);
+                      if (p) {
+                        touched.current.dir = true;
+                        setDir(p);
+                      }
+                    }}
+                  >
+                    {t("Browse…")}
+                  </button>
+                  <RecentDirs
+                    current={dir}
+                    onPick={(d) => {
+                      touched.current.dir = true;
+                      setDir(d);
+                    }}
+                  />
+                </>
+              )}
             </div>
           </div>
           {showCats && (

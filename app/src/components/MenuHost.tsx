@@ -1,8 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "../design/icons";
+import { useIsMobileLayout } from "../lib/mobileNav";
 import { type MenuEntry, useUi } from "../lib/ui";
 import { keyLabel } from "../lib/platform";
+import { MobileActionSheet } from "./mobile/MobileActionSheet";
 
 type Item = Extract<MenuEntry, { label: string }>;
 const isItem = (e: MenuEntry): e is Item => "label" in e;
@@ -21,6 +23,10 @@ export function openMenuAt(target: { x: number; y: number } | HTMLElement, entri
 export function MenuHost() {
   const menu = useUi((s) => s.menu);
   const close = useUi((s) => s.closeMenu);
+  const mobile = useIsMobileLayout();
+  if (mobile) {
+    return <MobileActionSheet open={!!menu} entries={menu?.entries ?? []} onClose={close} />;
+  }
   if (!menu) return null;
   // React can batch a close and reopen. Each menu needs fresh focus and submenu state.
   return createPortal(<MenuPanel key={menu.id} entries={menu.entries} x={menu.x} y={menu.y} minWidth={menu.minWidth} onClose={close} root />, document.body);

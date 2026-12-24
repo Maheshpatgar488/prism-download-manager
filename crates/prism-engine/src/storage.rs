@@ -46,7 +46,7 @@ fn allocate(file: &File, size: u64) -> io::Result<()> {
         let _ = set_sparse(file, true);
         file.set_len(size)
     }
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     {
         use rustix::fs::{FallocateFlags, fallocate};
         match fallocate(file, FallocateFlags::empty(), 0, size) {
@@ -56,7 +56,7 @@ fn allocate(file: &File, size: u64) -> io::Result<()> {
             Err(_) => file.set_len(size),
         }
     }
-    #[cfg(not(any(windows, target_os = "linux")))]
+    #[cfg(not(any(windows, target_os = "linux", target_os = "android")))]
     {
         file.set_len(size)
     }

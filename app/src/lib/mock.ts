@@ -681,6 +681,18 @@ const commands: Record<string, (args: Record<string, unknown>) => unknown> = {
     grabberProjects,
     dataDir: "C:\\Users\\you\\AppData\\Roaming\\Prism",
     captures: [],
+    capabilities: {
+      isAndroid: typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent),
+      videoTools: !(typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent)),
+      mediaFfmpeg: !(typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent)),
+      clipboardMonitor: !(typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent)),
+      browserIpc: !(typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent)),
+      powerActions: !(typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent)),
+      autostart: !(typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent)),
+      rarExtract: !(typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent)),
+      scopedStorage: typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent),
+      inAppUpdater: !(typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent)),
+    },
   }),
   update_settings: ({ patch }) => {
     deepMerge(settings as unknown as Record<string, unknown>, patch as Record<string, unknown>);
@@ -1173,6 +1185,13 @@ const commands: Record<string, (args: Record<string, unknown>) => unknown> = {
   },
   start_queue: ({ id }) => setQueue(id as string, true),
   stop_queue: ({ id }) => setQueue(id as string, false),
+  share_item: () => undefined,
+  android_pick_files: () => [],
+  android_request_notifications: () => true,
+  android_check_notifications: () => true,
+  android_take_intent: () => undefined,
+  check_update: () => null,
+  install_update: () => undefined,
 };
 
 function setQueue(id: string, running: boolean) {

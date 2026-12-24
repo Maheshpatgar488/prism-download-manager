@@ -15,9 +15,11 @@ import { attempt } from "../lib/ui";
 import { formatRange, ltr } from "../lib/videoPart";
 import { copyText, win } from "../lib/win";
 import { uiZoom } from "../lib/zoom";
+import { showInFolderLabel } from "../lib/platform";
 
 export default function DetailsWindow({ id, simple }: { id: string; simple?: boolean }) {
   const item = useApp((s) => s.items[id]);
+  const capabilities = useApp((s) => s.capabilities);
   // Twice a second is plenty for a window that stays open while the download runs (#396).
   const progress = useThrottledStore(useApp, (s) => s.progress[id], SHOW_EVERY_MS);
   const settings = useApp((s) => s.settings);
@@ -229,8 +231,13 @@ export default function DetailsWindow({ id, simple }: { id: string; simple?: boo
             {t("Cancel")}
           </button>
         )}
+        {capabilities.scopedStorage && status === "completed" && (
+          <button type="button" className="btn" onClick={() => void attempt(api.shareItem(id), t("Could not share the file"))}>
+            <Icon name="external" size={15} /> {t("Share")}
+          </button>
+        )}
         <button type="button" className="btn" onClick={() => void attempt(api.revealItem(id), t("Could not open the folder"))}>
-          <Icon name="folder-open" size={15} /> {t("Folder")}
+          <Icon name="folder-open" size={15} /> {capabilities.scopedStorage ? showInFolderLabel() : t("Folder")}
         </button>
         {status === "completed" ? (
           <button type="button" className="btn btn--primary" onClick={() => void attempt(api.openItem(id), t("Could not open the file"))}>
