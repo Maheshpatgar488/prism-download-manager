@@ -61,7 +61,7 @@ android {
         minSdk = tauriProperties.getProperty("tauri.android.minSdkVersion", "24").toInt()
         targetSdk = 35
         versionCode = System.getenv("PRISM_ANDROID_VERSION_CODE")?.toIntOrNull()
-            ?: tauriProperties.getProperty("tauri.android.versionCode", "1400").toInt()
+            ?: tauriProperties.getProperty("tauri.android.versionCode", "1004000").toInt()
         versionName = System.getenv("PRISM_ANDROID_VERSION_NAME")?.takeIf { it.isNotBlank() }
             ?: tauriProperties.getProperty("tauri.android.versionName", "1.4.0")
     }
@@ -74,6 +74,8 @@ android {
                 storePassword = "android"
                 keyAlias = "androiddebugkey"
                 keyPassword = "android"
+                enableV1Signing = true
+                enableV2Signing = true
             }
         }
     }

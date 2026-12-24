@@ -117,7 +117,7 @@ jobs:
           app_txt = app_gradle.read_text(encoding="utf-8")
           app_txt = re.sub(
               r'versionCode\s*=.*',
-              'versionCode = System.getenv("PRISM_ANDROID_VERSION_CODE")?.toIntOrNull() ?: tauriProperties.getProperty("tauri.android.versionCode", "1400").toInt()',
+              'versionCode = System.getenv("PRISM_ANDROID_VERSION_CODE")?.toIntOrNull() ?: tauriProperties.getProperty("tauri.android.versionCode", "1004000").toInt()',
               app_txt,
               count=1,
           )
@@ -140,6 +140,8 @@ jobs:
                               storePassword = "android"
                               keyAlias = "androiddebugkey"
                               keyPassword = "android"
+                              enableV1Signing = true
+                              enableV2Signing = true
                           }
                       }
                   }
@@ -205,8 +207,8 @@ jobs:
           export CARGO_PROFILE_DEV_DEBUG=0
           export CARGO_PROFILE_DEV_STRIP=debuginfo
           export CARGO_PROFILE_DEV_OPT_LEVEL=2
-          export PRISM_ANDROID_VERSION_CODE=$((1400 + ${GITHUB_RUN_NUMBER:-1}))
-          export PRISM_ANDROID_VERSION_NAME="1.4.0+${GITHUB_RUN_NUMBER:-1}"
+          export PRISM_ANDROID_VERSION_CODE=$((1004000 + ${GITHUB_RUN_NUMBER:-1}))
+          export PRISM_ANDROID_VERSION_NAME="1.4.0.${GITHUB_RUN_NUMBER:-1}"
           if ! npx tauri android build --apk --debug --target aarch64 --config src-tauri/tauri.android.conf.json 2>&1 | tee "$LOG_FILE"; then
             python3 - "$LOG_FILE" << 'PY'
           import pathlib, re, sys
@@ -242,14 +244,20 @@ jobs:
             exit 1
           fi
 
-          APK_PATH="$(find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' | sed -n '1p')"
-          echo "Built APK: $APK_PATH"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK_PATH"
-          BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging "$APK_PATH" || true)"
-          printf '%s\n' "$BADGING" | sed -n '1,5p'
+          APK_COUNT=0
+          while IFS= read -r -d '' APK_PATH; do
+            APK_COUNT=$((APK_COUNT + 1))
+            echo "Built APK: $APK_PATH"
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK_PATH"
+            BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging "$APK_PATH" || true)"
+            printf '%s\n' "$BADGING" | sed -n '1,5p'
+          done < <(find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' ! -name '*-unsigned.apk' -print0)
+          test "$APK_COUNT" -gt 0
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: prism-android-debug-apk
-          path: app/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          path: |
+            app/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+            !app/src-tauri/gen/android/app/build/outputs/apk/**/*-unsigned.apk
           if-no-files-found: error
